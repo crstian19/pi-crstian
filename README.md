@@ -57,6 +57,7 @@ For each provider with `discovery: { type: openai-models-list }`:
 - startup does not wait for the network: pi starts from the last good list in `~/.cache/pi-crstian/models/` and asks `GET <baseUrl>/models` in the background; when the answer differs, the models are re-registered and the header redraws (`openrouter 16 …` while it runs). Only a provider with nothing cached yet (first run) is fetched before startup, with a 4 s timeout;
 - one request per provider at a time: the background refresh and pi's own model refresh (`/model`) share an in-flight or under-a-minute-old answer;
 - the context window comes from the override, else from `context_length` / `max_model_len` / `max_input_tokens` in the answer, else 128K;
+- the cost (dollars per million tokens, which feeds the footer and `--max-cost`) comes from the override, else from a `cost` object in the answer (`input`, `output`, `cacheRead`, `cacheWrite`, as some LiteLLM-style gateways publish it), else 0;
 - models accept text and images unless the config says `input: [text]` (the lists do not say which models take images, and a text-only model just answers an image with an error);
 - when the answer mixes `owned_by` values (gateways that route to several upstreams put the upstream there), the `/models` and `/switch` pickers show it as `via <upstream>`; model names stay as they are;
 - `maxTokens` never exceeds the context window;
