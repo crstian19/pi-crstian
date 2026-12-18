@@ -1,0 +1,25 @@
+name: release-please
+
+# On every push to main, release-please keeps one release PR open that bumps
+# package.json and writes CHANGELOG.md from the conventional commits since the
+# last tag. Merging that PR tags vX.Y.Z and publishes the GitHub release.
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v5.0.3

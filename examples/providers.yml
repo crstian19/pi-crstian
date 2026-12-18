@@ -1,0 +1,22 @@
+# ~/.config/pi-crstian/providers.yml (or $PI_CRSTIAN_PROVIDERS). Same format as omp's models.yml.
+providers:
+  openrouter:
+    baseUrl: https://openrouter.ai/api/v1
+    api: openai-completions
+    apiKey: $OPENROUTER_API_KEY    # literal, $ENV, ${ENV} or !command
+    discovery:
+      type: openai-models-list     # GET <baseUrl>/models at startup, cached for offline starts
+    exclude: ["*embed*", "*rerank*"]  # default
+    defaults:                      # applied to every discovered model
+      reasoning: true
+    modelOverrides:
+      moonshotai/kimi-k3.1-pro:
+        name: Kimi K3.1 Pro
+        maxTokens: 32768
+        cost: { input: 2, output: 10, cacheRead: 0.2, cacheWrite: 2 }
+  llama.cpp:
+    baseUrl: http://localhost:8080/v1
+    apiKey: local
+    models:                        # static list, no discovery
+      - id: local-model
+        contextWindow: 65536

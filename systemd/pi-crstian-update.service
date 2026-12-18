@@ -1,0 +1,9 @@
+[Unit]
+Description=Keep pi on the version pinned (and tested) in pi-crstian
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Environment=PATH=%h/.bun/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=%h/.bun/bin/bun @REPO@/scripts/update.ts

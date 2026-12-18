@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 576" role="img">
+  <title>pi-crstian</title>
+  <rect width="576" height="576" rx="96" fill="#000000"/>
+  <rect x="64" y="64" width="112" height="112" fill="#7a5cff"/>
+  <rect x="176" y="64" width="112" height="112" fill="#7a5cff"/>
+  <rect x="288" y="64" width="112" height="112" fill="#7a5cff"/>
+  <rect x="64" y="176" width="112" height="112" fill="#3dd6ff"/>
+  <rect x="288" y="176" width="112" height="112" fill="#7a5cff"/>
+  <rect x="64" y="288" width="112" height="112" fill="#3dd6ff"/>
+  <rect x="176" y="288" width="112" height="112" fill="#3dd6ff"/>
+  <rect x="400" y="288" width="112" height="112" fill="#ff4fa3"/>
+  <rect x="64" y="400" width="112" height="112" fill="#3dd6ff"/>
+  <rect x="400" y="456" width="112" height="56" fill="#ededf6"/>
+</svg>

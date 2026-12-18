@@ -1,0 +1,24 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
+  "rangeStrategy": "pin",
+  "platformAutomerge": false,
+  "packageRules": [
+    {
+      "description": "pi: one PR for every @earendil-works package; minor and patch merge on their own once CI (types, tests, smoke test) is green, and the daily updater installs them",
+      "matchPackageNames": ["@earendil-works/**"],
+      "groupName": "pi",
+      "matchUpdateTypes": ["minor", "patch"],
+      "automerge": true,
+      "automergeType": "pr"
+    },
+    {
+      "description": "pi majors can break the extension API: always wait for a human",
+      "matchPackageNames": ["@earendil-works/**"],
+      "groupName": "pi major",
+      "matchUpdateTypes": ["major"],
+      "automerge": false,
+      "labels": ["pi-major"]
+    }
+  ]
+}

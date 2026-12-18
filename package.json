@@ -1,0 +1,45 @@
+{
+  "name": "pi-crstian",
+  "version": "0.2.0",
+  "private": true,
+  "description": "pi extensions: model auto-discovery, roles, git guards, timebox, fallback, background jobs, todo, web search and schema-checked output.",
+  "type": "module",
+  "keywords": [
+    "pi-package"
+  ],
+  "license": "MIT",
+  "pi": {
+    "extensions": [
+      "./extensions/brand/index.ts",
+      "./extensions/providers/index.ts",
+      "./extensions/roles/index.ts",
+      "./extensions/guards/index.ts",
+      "./extensions/timebox/index.ts",
+      "./extensions/title/index.ts",
+      "./extensions/jobs/index.ts",
+      "./extensions/todo/index.ts",
+      "./extensions/fallback/index.ts",
+      "./extensions/web/index.ts",
+      "./extensions/output-schema/index.ts"
+    ]
+  },
+  "scripts": {
+    "test": "vitest run",
+    "check": "tsc --noEmit",
+    "import-omp": "bun scripts/import-omp.ts",
+    "smoke": "node scripts/smoke.mjs",
+    "update": "bun scripts/update.ts",
+    "install-updater": "sh scripts/install-updater.sh"
+  },
+  "dependencies": {
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "1.8.0",
+    "@types/node": "^26.6.11",
+    "fast-check": "^4.11.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2",
+    "@earendil-works/pi-tui": "1.8.0"
+  }
+}
