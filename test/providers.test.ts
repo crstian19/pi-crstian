@@ -137,6 +137,31 @@ describe("buildModels", () => {
     expect(m.contextWindow).toBe(262_144);
   });
 
+  it("reads the cost the gateway publishes (dollars per million tokens)", () => {
+    const cost = { input: 0.21, output: 0.84, cacheRead: 0.0042, cacheWrite: 0 };
+    const [m] = buildModels(provider(), [{ id: "deepseek-v4-flash", cost }]);
+    expect(m.cost).toEqual(cost);
+  });
+
+  it("fills a missing cache rate with 0 and keeps a configured cost over the published one", () => {
+    const [published] = buildModels(provider(), [{ id: "a", cost: { input: 1, output: 2 } }]);
+    expect(published.cost).toEqual({ input: 1, output: 2, cacheRead: 0, cacheWrite: 0 });
+    // regression: a null cache rate used to throw the whole price away
+    const [nulled] = buildModels(provider(), [{ id: "b", cost: { input: 1.6, output: 4.8, cacheRead: 0.2, cacheWrite: null } } as never]);
+    expect(nulled.cost).toEqual({ input: 1.6, output: 4.8, cacheRead: 0.2, cacheWrite: 0 });
+    const mine = { input: 9, output: 9, cacheRead: 9, cacheWrite: 9 };
+    const [configured] = buildModels(provider({ modelOverrides: { a: { cost: mine } } }), [{ id: "a", cost: { input: 1, output: 2 } }]);
+    expect(configured.cost).toEqual(mine);
+  });
+
+  it("ignores a published cost that is not a usable price", () => {
+    const zero = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+    for (const cost of [{ input: -1, output: 1 }, { input: 1 }, { input: "1", output: 2 }, { input: Number.NaN, output: 1 }, null, 3]) {
+      const [m] = buildModels(provider(), [{ id: "a", cost } as never]);
+      expect(m.cost).toEqual(zero);
+    }
+  });
+
   it("falls back to safe sizes when the server says nothing", () => {
     const [m] = buildModels(provider(), [{ id: "bare" }]);
     expect(m.contextWindow).toBe(FALLBACK_CONTEXT_WINDOW);
@@ -187,6 +212,25 @@ describe("buildModels properties", () => {
           const t = m.maxTokens;
           expect(Number.isInteger(w) && w > 0).toBe(true);
           expect(Number.isInteger(t) && t > 0 && t <= w).toBe(true);
+        }
+      }),
+    );
+  });
+
+  it("every model gets a cost pi can multiply: four finite, non-negative rates", () => {
+    const rate = fc.oneof(fc.double(), fc.integer({ min: -10, max: 100 }), fc.constant(undefined), fc.constant(null), fc.string({ maxLength: 3 }));
+    const cost = fc.oneof(
+      fc.constant(undefined),
+      fc.constant(null),
+      fc.record({ input: rate, output: rate, cacheRead: rate, cacheWrite: rate }, { requiredKeys: [] }),
+    );
+    fc.assert(
+      fc.property(fc.array(fc.record({ id: fc.stringMatching(/^[a-z]{1,6}$/), cost }), { maxLength: 10 }), (list) => {
+        for (const m of buildModels(provider({ exclude: [] }), list as never)) {
+          for (const kind of ["input", "output", "cacheRead", "cacheWrite"] as const) {
+            const v = m.cost[kind];
+            expect(typeof v === "number" && Number.isFinite(v) && v >= 0).toBe(true);
+          }
         }
       }),
     );
@@ -292,5 +336,7 @@ describe("startup plan (cache first)", () => {
     expect(sameList([{ id: "a", context_window: 1 }], [{ id: "a", context_window: 2 }])).toBe(false);
     expect(sameList([{ id: "a", owned_by: "openai" }], [{ id: "a", owned_by: "corp" }])).toBe(false);
     expect(sameList([{ id: "a", max_tokens: 1 }], [{ id: "a", max_tokens: 2 }])).toBe(false);
+    // a price change must re-register too, or pi keeps counting at the old rate
+    expect(sameList([{ id: "a", cost: { input: 1, output: 2 } }], [{ id: "a", cost: { input: 1, output: 3 } }])).toBe(false);
   });
 });
