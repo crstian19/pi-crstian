@@ -24,9 +24,9 @@ describe("cleanTitle", () => {
     ["Fix pi titles in herdr", "Fix pi titles in herdr"],
     ['"Fix pi titles in herdr."', "Fix pi titles in herdr"],
     ["Title: Session titles for pi", "Session titles for pi"],
-    ["**Título:** Títulos de sesión en pi", "Títulos de sesión en pi"],
-    ["<think>the user wants…</think>\n\nArreglar títulos de pi", "Arreglar títulos de pi"],
-    ["\n\n« arreglar títulos »\nsecond line", "Arreglar títulos"],
+    ["**Título:** Session titles for pi", "Session titles for pi"],
+    ["<think>the user wants…</think>\n\nFix pi titles", "Fix pi titles"],
+    ["\n\n« fix titles »\nsecond line", "Fix titles"],
   ])("%j → %j", (raw, title) => {
     expect(cleanTitle(raw)).toBe(title);
   });

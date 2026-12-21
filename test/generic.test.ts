@@ -58,3 +58,21 @@ describe.skipIf(!existsSync(termsFile))("shipped files stay generic", () => {
     expect(hits).toEqual([]);
   });
 });
+
+// No assistant vendor names in what ships, except where the guards must detect
+// them (AI credit trailers) and the tests that prove it.
+const VENDOR_ALLOWED = new Set(["extensions/guards/rules.ts", "test/guards.test.ts", "test/generic.test.ts"]);
+
+describe("assistant vendor names", () => {
+  it("appear only in the git guards and their tests", () => {
+    const hits = SHIPPED.filter((p) => existsSync(join(root, p)))
+      .flatMap((p) => files(join(root, p)))
+      .filter((f) => !VENDOR_ALLOWED.has(relative(root, f)))
+      .flatMap((f) => findTerms(readFileSync(f, "utf8"), ["claude", "anthropic"], relative(root, f)));
+    expect(hits).toEqual([]);
+  });
+
+  it("are caught by the scan", () => {
+    expect(findTerms("see github.com/anthropics/x\nby Claude", ["claude", "anthropic"])).toEqual(["text:2: by Claude"]);
+  });
+});

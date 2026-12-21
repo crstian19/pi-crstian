@@ -123,12 +123,12 @@ describe("title extension", () => {
     const f = fakePi();
     title(f.pi);
     await f.emit("session_start", { reason: "startup" });
-    await f.prompt("arregla el login de wishlist que falla con pocket-id");
+    await f.prompt("fix the wishlist login that fails with the identity provider");
     await settle();
-    expect(f.titles.at(-1)).toBe("Arregla el login de wishlist que falla con");
-    f.replies[0]("Arreglar login de wishlist");
+    expect(f.titles.at(-1)).toBe("Fix the wishlist login that fails with the");
+    f.replies[0]("Fix wishlist login");
     await settle();
-    expect(f.name()).toBe("Arreglar login de wishlist");
+    expect(f.name()).toBe("Fix wishlist login");
   });
 
   it("falls back to the first words when the model gives nothing usable", async () => {
