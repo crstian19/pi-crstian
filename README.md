@@ -178,12 +178,14 @@ The schema itself is parsed and validated with TypeBox's `Value` (already in the
 
 ## Install
 
+pi itself can come from anywhere: `bun add -g @earendil-works/pi-coding-agent`, npm, or a system package such as the AUR's `pi-coding-agent-bin`. Then, from a checkout:
+
 ```bash
 bun install
 pi install /path/to/pi-crstian
 ```
 
-Or pin a release on another machine (git credentials for the private repo are enough):
+Or pin a release:
 
 ```bash
 pi install git:github.com/crstian19/pi-crstian@v0.2.0
@@ -203,12 +205,14 @@ pi releases often and a release can change the extension API, so pi is only upda
 2. **Renovate** (`renovate.json`) opens one "pi" PR per release. Minor and patch updates merge on their own once CI is green (`platformAutomerge: false`, so Renovate itself waits for the checks; the repo has no branch protection). Majors get the `pi-major` label and wait for a human.
 3. **The daily updater** (`scripts/update.ts`, systemd user timer) fast-forwards this checkout to `origin/main` (only on a clean `main` that is not ahead), installs the pinned pi with `bun add -g` when it differs, runs the smoke test against it and rolls back to the previous pi if it fails. It sends a desktop notification and logs to `~/.local/state/pi-crstian/update.log`.
 
+   The updater only installs pi when bun owns it: the `pi` on `PATH` resolves under `~/.bun` (`$BUN_INSTALL`), or there is no pi yet. A pi from a system package (AUR, Homebrew, nix, npm) is never replaced, since a bun copy earlier in `PATH` would shadow it; when its version differs from the pin, the updater only runs the smoke test against it and sends a critical notification if it fails. Update that pi with its own package manager.
+
 ```bash
 bun run install-updater   # install and start the timer (once)
 bun run update            # run it now; add -- --dry-run to only see what it would do
 ```
 
-`pi update` installs the latest pi without these checks. To route it through the updater, set `PI_SELF_UPDATE_COMMAND="bun $HOME/Dev/pi-crstian/pi-crstian/scripts/update.ts"` in your shell profile.
+With a bun-installed pi, `pi update` installs the latest pi without these checks. To route it through the updater, set `PI_SELF_UPDATE_COMMAND="bun $HOME/Dev/pi-crstian/pi-crstian/scripts/update.ts"` in your shell profile.
 
 ## Development
 

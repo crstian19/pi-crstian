@@ -8,8 +8,6 @@ export interface UpdateState {
   behind: number;
   /** Commits in the checkout that origin/main does not have. */
   ahead: number;
-  /** pi version installed globally, or undefined when pi is missing. */
-  installed?: string;
 }
 
 export interface UpdatePlan {
@@ -34,11 +32,30 @@ export function planPull(s: UpdateState): UpdatePlan {
 const EXACT = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
 
 /**
- * pi version to install: the one pinned in package.json (what CI tested with the
- * extensions), only when it is exact and differs from the installed one.
+ * True when the pi on PATH (resolved through symlinks) lives under bun's global
+ * install dir, so `bun add -g` owns it. A missing pi counts as managed: the
+ * updater installs it with bun. A pi from a system package (AUR, Homebrew, nix,
+ * npm) is someone else's and is never replaced.
  */
-export function planInstall(pinned: string | undefined, installed: string | undefined): { install?: string; error?: string } {
+export function isBunManaged(piPath: string | undefined, bunDir: string): boolean {
+  if (!piPath) return true;
+  const dir = bunDir.replace(/\/+$/, "");
+  return piPath.startsWith(`${dir}/`);
+}
+
+/**
+ * What to do with pi. The pinned version (what CI tested with the extensions) is
+ * installed only when bun manages pi, it is exact and it differs from the
+ * installed one. A pi the updater does not manage is only smoke-tested (`check`)
+ * when its version differs from the pin.
+ */
+export function planInstall(
+  pinned: string | undefined,
+  installed: string | undefined,
+  managed = true,
+): { install?: string; check?: string; error?: string } {
   if (!pinned) return { error: "package.json does not pin @earendil-works/pi-coding-agent" };
   if (!EXACT.test(pinned)) return { error: `pinned pi version "${pinned}" is not exact; pin it so CI tests what gets installed` };
-  return pinned === installed ? {} : { install: pinned };
+  if (pinned === installed) return {};
+  return managed || !installed ? { install: pinned } : { check: installed };
 }
