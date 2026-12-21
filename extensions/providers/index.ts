@@ -112,7 +112,7 @@ export function startupPlan(provider: ProviderSettings, cached: DiscoveredModel[
 
 /** Every field read from a discovered entry, so any change re-registers. */
 const ids = (list: DiscoveredModel[]) =>
-  JSON.stringify(list.map((m) => [m.id, m.context_length, m.max_model_len, m.context_window, m.max_input_tokens, m.max_tokens, m.owned_by]).sort());
+  JSON.stringify(list.map((m) => [m.id, m.context_length, m.max_model_len, m.context_window, m.max_input_tokens, m.max_tokens, m.owned_by, m.cost]).sort());
 export const sameList = (a: DiscoveredModel[], b: DiscoveredModel[]) => ids(a) === ids(b);
 
 export default async function providers(pi: ExtensionAPI): Promise<void> {

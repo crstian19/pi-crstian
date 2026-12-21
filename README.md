@@ -46,6 +46,7 @@ Providers with `discovery: { type: openai-models-list }` get their models from `
 
 - pi starts from the last list cached in `~/.cache/pi-crstian/models/` and refreshes it in the background. Only the first run waits for the network, for up to 4 s.
 - The context window comes from `modelOverrides`, then from the list (`context_length`, `max_model_len`, `max_input_tokens`), then defaults to 128K.
+- The cost per million tokens, used by the footer and `--max-cost`, comes from `modelOverrides`, then from a `cost` object in the list (`input`, `output`, `cacheRead`, `cacheWrite`, as some LiteLLM-style gateways publish it), then defaults to 0.
 - Embedding, rerank, speech and image models are hidden (`exclude` changes the patterns).
 - Settings apply in this order: `defaults`, then `modelOverrides.<id>`, then the provider's `compat`. Static `models` are always added.
 - `PI_OFFLINE=1` uses only the cache.

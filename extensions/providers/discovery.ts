@@ -15,6 +15,11 @@ export interface DiscoveredModel {
   max_tokens?: number;
   /** Who serves the model. Gateways that route to several upstreams often put the upstream here. */
   owned_by?: string;
+  /**
+   * Dollars per million tokens, as some LiteLLM-style gateways publish them. Not part of the
+   * OpenAI list: it is read only when it holds usable rates.
+   */
+  cost?: { input?: number; output?: number; cacheRead?: number; cacheWrite?: number };
 }
 
 export const FALLBACK_CONTEXT_WINDOW = 128_000;
@@ -26,6 +31,26 @@ export const FALLBACK_MAX_TOKENS = 16_384;
  */
 export const DEFAULT_INPUT: readonly ("text" | "image")[] = Object.freeze(["text", "image"] as const);
 const ZERO_COST = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+
+/** A price pi can multiply: a finite number that is not negative. */
+const rate = (n: unknown): number | undefined => (typeof n === "number" && Number.isFinite(n) && n >= 0 ? n : undefined);
+
+/**
+ * The cost a server published for a model, or undefined when it published none or
+ * one pi cannot use. Input and output are required; a missing or null cache rate counts as 0.
+ */
+function discoveredCost(cost: unknown): ChatModelConfig["cost"] | undefined {
+  if (typeof cost !== "object" || cost === null) return undefined;
+  const c = cost as Record<string, unknown>;
+  const input = rate(c.input);
+  const output = rate(c.output);
+  if (input === undefined || output === undefined) return undefined;
+  // Missing or null cache rates mean "no charge", not "no price".
+  const cacheRead = c.cacheRead == null ? 0 : rate(c.cacheRead);
+  const cacheWrite = c.cacheWrite == null ? 0 : rate(c.cacheWrite);
+  if (cacheRead === undefined || cacheWrite === undefined) return undefined;
+  return { input, output, cacheRead, cacheWrite };
+}
 
 /** LiteLLM modes a chat agent can use; anything else (embedding, audio_*, image_generation...) is skipped. */
 const CHAT_MODES = new Set(["chat", "completion", "responses"]);
@@ -62,7 +87,7 @@ function toModel(provider: ProviderSettings, id: string, discovered: DiscoveredM
     name: fields.name ?? id,
     reasoning: fields.reasoning ?? false,
     input: fields.input ?? [...DEFAULT_INPUT],
-    cost: fields.cost ?? ZERO_COST,
+    cost: fields.cost ?? discoveredCost(discovered?.cost) ?? { ...ZERO_COST },
     contextWindow,
     maxTokens,
   };
