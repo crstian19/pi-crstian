@@ -1,6 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { planInstall, planPull, type UpdateState } from "../scripts/update-plan.ts";
+import { isBunManaged, planInstall, planPull, type UpdateState } from "../scripts/update-plan.ts";
 
 const base: UpdateState = { branch: "main", clean: true, behind: 2, ahead: 0 };
 
@@ -36,6 +36,20 @@ describe("planInstall", () => {
     expect(planInstall(pinned, installed)).toEqual(expected);
   });
 
+  it.each([
+    ["newer system pi → only check it", "1.8.0", "1.10.0", { check: "1.10.0" }],
+    ["older system pi → only check it", "1.10.0", "1.8.0", { check: "1.8.0" }],
+    ["system pi on the pinned version", "1.10.0", "1.10.0", {}],
+  ])("pi from a system package: %s", (_name, pinned, installed, expected) => {
+    expect(planInstall(pinned, installed, false)).toEqual(expected);
+  });
+
+  it("never installs over a pi it does not manage", () => {
+    for (const installed of ["0.1.0", "1.8.0", "1.10.0", "99.0.0"]) {
+      expect(planInstall("1.9.0", installed, false).install).toBeUndefined();
+    }
+  });
+
   it.each([["^1.8.0"], ["~1.8.0"], ["latest"], ["1.8"], [""]])("refuses a range or tag (%j)", (pinned) => {
     const r = planInstall(pinned, "1.8.0");
     expect(r.install).toBeUndefined();
@@ -44,5 +58,25 @@ describe("planInstall", () => {
 
   it("refuses when nothing is pinned", () => {
     expect(planInstall(undefined, "1.8.0").error).toMatch(/does not pin/);
+  });
+});
+
+describe("isBunManaged", () => {
+  const bun = "/home/alice/.bun";
+  it.each([
+    ["bun global bin", "/home/alice/.bun/bin/pi", true],
+    ["bun global package", "/home/alice/.bun/install/global/node_modules/@earendil-works/pi-coding-agent/dist/cli.js", true],
+    ["AUR / pacman", "/opt/pi-coding-agent/pi", false],
+    ["/usr/bin", "/usr/bin/pi", false],
+    ["Homebrew", "/opt/homebrew/bin/pi", false],
+    ["npm global", "/home/alice/.npm-global/bin/pi", false],
+    ["sibling dir with the same prefix", "/home/alice/.bun-old/bin/pi", false],
+    ["pi missing", undefined, true],
+  ])("%s", (_name, path, expected) => {
+    expect(isBunManaged(path, bun)).toBe(expected);
+  });
+
+  it("accepts a trailing slash on the bun dir", () => {
+    expect(isBunManaged("/home/alice/.bun/bin/pi", "/home/alice/.bun/")).toBe(true);
   });
 });
