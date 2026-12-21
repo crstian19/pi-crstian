@@ -17,7 +17,7 @@ const ask = (reason: string): Decision => ({ decision: "ask", reason });
 
 const PROTECTED = /^(refs\/heads\/)?(main|master)$/;
 
-/** Trailers and footers that credit an AI tool. A commit that only talks about Claude is fine. */
+/** Trailers and footers that credit an AI tool. A commit that only mentions an AI tool is fine. */
 const AI_SIGNATURES = [
   /co-authored-by:[^\n]*\b(claude|anthropic|openai|chatgpt|gpt-?\d|copilot|gemini|qwen|deepseek|glm|kimi|mistral|llama|cursor|codex|omp|oh-my-pi|ai assistant)\b/i,
   /noreply@anthropic\.com/i,
@@ -32,7 +32,7 @@ const RULES = {
   remove: "Deleting branches or tags needs a human yes.",
   noVerify: "Do not skip git hooks (--no-verify / -n): fix what the hook reports instead.",
   aiMention:
-    "No Claude/AI mentions in git history or on GitHub (no Co-Authored-By, no 'Generated with'): remove that line and retry.",
+    "No AI credits in git history or on GitHub (no Co-Authored-By, no 'Generated with'): remove that line and retry.",
   gitignore:
     "Do not remove or rewrite .gitignore entries: only append new ones. If an entry looks wrong, report it instead of changing it.",
 };
