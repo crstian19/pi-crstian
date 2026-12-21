@@ -113,7 +113,10 @@ afterEach(async () => {
   vi.unstubAllEnvs();
 });
 
-describe("jobs extension", () => {
+// These tests spawn real processes and wait on them (waitUntil and job_wait allow up to
+// 5 s each), so the default 5 s test timeout is shorter than one test's own waits and
+// fails on a slow CI runner. Give each test room for its waits.
+describe("jobs extension", { timeout: 20_000 }, () => {
   it("starts a job, logs under the session dir, shows the footer status and waits for exit", async () => {
     const f = setup();
     const started = await f.call("job_start", { command: "sleep 0.2; echo hello", name: "greet" });
