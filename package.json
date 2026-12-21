@@ -32,14 +32,14 @@
     "install-updater": "sh scripts/install-updater.sh"
   },
   "dependencies": {
-    "yaml": "^2.9.1"
+    "yaml": "2.9.1"
   },
   "devDependencies": {
     "@earendil-works/pi-coding-agent": "1.10.0",
-    "@types/node": "^26.6.11",
-    "fast-check": "^4.11.0",
-    "typescript": "^7.0.2",
-    "vitest": "^5.1.2",
+    "@types/node": "26.6.12",
+    "fast-check": "4.11.1",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2",
     "@earendil-works/pi-tui": "1.10.0"
   }
 }
