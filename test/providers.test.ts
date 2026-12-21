@@ -27,7 +27,7 @@ providers:
       type: openai-models-list
     modelOverrides:
       kimi-k3.1-pro:
-        name: Crstian Kimi K3.1 Pro
+        name: Example Kimi K3.1 Pro
         reasoning: true
         contextWindow: 1048576
         maxTokens: 32768

@@ -988,9 +988,9 @@ describe("structured query (from omp)", () => {
   });
 
   it("demotes scraper-hostile operators (path site:, inurl:) to plain terms", () => {
-    const formatted = formatScraperQuery("inurl:abs rust site:github.com/anthropics");
+    const formatted = formatScraperQuery("inurl:abs rust site:github.com/golang");
     expect(formatted).not.toContain("inurl:");
-    expect(formatted).not.toContain("site:github.com/anthropics");
+    expect(formatted).not.toContain("site:github.com/golang");
     expect(formatted).toContain("abs");
     expect(formatted).toContain("rust");
     // Negated forms stay untouched so exclusions are never inverted.

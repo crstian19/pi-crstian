@@ -2,17 +2,18 @@
 // Daily pi updater (systemd user timer, or by hand). It keeps the global pi on the
 // version pinned in package.json, which CI has tested with these extensions:
 //   1. fast-forward this checkout to origin/main (only when on main, clean, not ahead)
-//   2. install the pinned pi if it differs from the installed one
+//   2. install the pinned pi with bun if it differs from the installed one; a pi from
+//      a system package (AUR, Homebrew...) is never replaced, only smoke-tested
 //   3. run the smoke test against the new pi; on failure, put the old pi back
 //   4. tell the user (desktop notification + log)
 //
 //   bun scripts/update.ts [--dry-run]
 import { spawnSync } from "node:child_process";
-import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { planInstall, planPull } from "./update-plan.ts";
+import { isBunManaged, planInstall, planPull } from "./update-plan.ts";
 
 const PACKAGE = "@earendil-works/pi-coding-agent";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -40,6 +41,17 @@ function notify(summary: string, body: string, urgency: "normal" | "critical" = 
 function installedPi(): string | undefined {
   const r = sh("pi", ["--version"]);
   return r.ok ? r.out.split("\n").pop()?.trim() : undefined;
+}
+
+/** The pi on PATH with symlinks resolved, or undefined when there is none. */
+function piPath(): string | undefined {
+  const r = sh("which", ["pi"]);
+  if (!r.ok || !r.out) return undefined;
+  try {
+    return realpathSync(r.out);
+  } catch {
+    return r.out;
+  }
 }
 
 function pinnedPi(): string | undefined {
@@ -74,11 +86,29 @@ function main(): number {
 
   // 2. pi version
   const installed = installedPi();
-  const { install, error } = planInstall(pinnedPi(), installed);
+  const path = piPath();
+  const bunDir = process.env.BUN_INSTALL ?? join(homedir(), ".bun");
+  const pinned = pinnedPi();
+  const { install, check, error } = planInstall(pinned, installed, isBunManaged(path, bunDir));
   if (error) {
     log(`error: ${error}`);
     notify("pi-crstian update failed", error, "critical");
     return 1;
+  }
+  if (check) {
+    // Not ours to replace: tell the user only when it breaks the extensions.
+    if (dryRun) {
+      log(`would smoke-test pi ${check} at ${path} (not installed by bun; pinned ${pinned})`);
+      return 0;
+    }
+    const smoke = sh("node", [join(root, "scripts", "smoke.mjs"), path ?? "pi"]);
+    if (!smoke.ok) {
+      log(`error: pi ${check} at ${path} (pinned ${pinned}) failed the smoke test:\n${smoke.out}`);
+      notify("pi-crstian: pi breaks the extensions", `pi ${check} at ${path} failed the smoke test (CI tested ${pinned}). See ${logFile}.`, "critical");
+      return 1;
+    }
+    log(`pi ${check} at ${path} is not installed by bun, left alone (pinned ${pinned}); smoke test passed`);
+    return 0;
   }
   if (!install) {
     log(`pi ${installed} is current`);

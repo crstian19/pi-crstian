@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.2.2](https://github.com/crstian19/pi-crstian/compare/v0.2.1...v0.2.2) (2026-12-21)
+
+
+### Bug Fixes
+
+* **deps:** pin dependencies ([#6](https://github.com/crstian19/pi-crstian/issues/6)) ([4895946](https://github.com/crstian19/pi-crstian/commit/48959467849fd78ee8f3d150ac69f2f532787d1b))
+
+## [0.2.1](https://github.com/crstian19/pi-crstian/compare/v0.2.0...v0.2.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **updater:** never replace a pi installed by a system package ([#2](https://github.com/crstian19/pi-crstian/issues/2)) ([67b5c64](https://github.com/crstian19/pi-crstian/commit/67b5c64089e44c7e89e1e90f687803d3d6a75663))
+
 ## 0.2.0 (2026-12-18)
 
 First public release.
