@@ -13,9 +13,11 @@ Extensions for [pi](https://pi.dev): model discovery for OpenAI-compatible provi
 
 Install pi first, any way you like: `bun add -g @earendil-works/pi-coding-agent`, npm, or a system package such as the AUR's `pi-coding-agent-bin`. Then:
 
+<!-- x-release-please-start-version -->
 ```bash
-pi install git:github.com/crstian19/pi-crstian@v0.2.0
+pi install git:github.com/crstian19/pi-crstian@v0.2.1
 ```
+<!-- x-release-please-end -->
 
 Or from a local checkout:
 
