@@ -1,7 +1,7 @@
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   chainFor,
@@ -147,9 +147,9 @@ describe("classifyFailure", () => {
   const AUTH_OR_OVERFLOW_OR_TOOL =
     /\b(?:401|403)\b|unauthori[sz]ed|forbidden|authentication|api key|permission denied|access denied|bearer|context|prompt (?:is )?too long|too many tokens|token limit|request_too_large|request exceeds|413|tool\b|bad gateway|service unavailable|gateway timeout|internal server error|overload|529/i;
 
-  it("never switches on aborts, auth errors, context overflow or tool errors, for any text", () => {
+  it("never switches on aborts, auth errors, context overflow or tool errors, for any text", async () => {
     const text = fc.string();
-    fc.assert(
+    await fc.assert(
       fc.property(text, (s) => {
         expect(classifyFailure({ stopReason: "aborted", errorMessage: s, status: 429 }).switchable).toBe(false);
         expect(classifyFailure({ aborted: true, errorMessage: s, status: 429 }).switchable).toBe(false);
@@ -166,8 +166,8 @@ describe("classifyFailure", () => {
     );
   });
 
-  it("always switches on 429, 402 and 5xx whatever the error text says", () => {
-    fc.assert(
+  it("always switches on 429, 402 and 5xx whatever the error text says", async () => {
+    await fc.assert(
       fc.property(fc.string(), fc.constantFrom(429, 402, 500, 502, 503, 504, 529, 599), (text, status) => {
         expect(classifyFailure({ stopReason: "error", errorMessage: `upstream: ${text}`, status }).switchable).toBe(true);
       }),
@@ -175,8 +175,8 @@ describe("classifyFailure", () => {
     );
   });
 
-  it("does not treat arbitrary 5xx-sized numbers in validation text as server errors", () => {
-    fc.assert(
+  it("does not treat arbitrary 5xx-sized numbers in validation text as server errors", async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 500, max: 599 }), (n) => {
         expect(classifyFailure({ stopReason: "error", errorMessage: `max_tokens must be <= ${n}` }).switchable).toBe(false);
         expect(classifyFailure({ stopReason: "error", errorMessage: `invalid parameter: limit ${n}` }).switchable).toBe(false);
@@ -184,14 +184,14 @@ describe("classifyFailure", () => {
     );
   });
 
-  it("does not switch on unknown error text", () => {
+  it("does not switch on unknown error text", async () => {
     const safe = fc.string().filter(
       (s) =>
         !AUTH_OR_OVERFLOW_OR_TOOL.test(s) &&
         !/rate|429|too many requests|throttl|quota|credit|402|billing|balance|5\d\d|gateway|payment|usage limit/i.test(s) &&
         !/^tool\b/i.test(s.trim()),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(safe, (message) => {
         expect(classifyFailure({ stopReason: "error", errorMessage: message }).switchable).toBe(false);
       }),
@@ -307,8 +307,8 @@ describe("Cooldown", () => {
     expect(cooldown.isCooling("a/z", 1_000)).toBe(false);
   });
 
-  it("remaining is never negative for any clock", () => {
-    fc.assert(
+  it("remaining is never negative for any clock", async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 0, max: 1_000_000 }), fc.integer({ min: 0, max: 1_000_000 }), fc.option(fc.integer({ min: 0, max: 120_000 }), { nil: undefined }), (now, delta, retry) => {
         const cooldown = new Cooldown();
         cooldown.mark("k", now, retry);
@@ -434,7 +434,7 @@ describe("FallbackChain", () => {
     expect(chain.pickNextTarget("a/m1", config, available)?.level).toBeUndefined();
   });
 
-  it("never revisits a model in the same failure chain", () => {
+  it("never revisits a model in the same failure chain", async () => {
     const universe: ModelRef[] = [
       { provider: "a", id: "m1" },
       { provider: "a", id: "m2" },
@@ -449,7 +449,7 @@ describe("FallbackChain", () => {
     const roleArb = fc.option(fc.constantFrom(...keys, "z/missing"), { nil: undefined });
     const initialArb = fc.constantFrom(...keys, "z/none");
 
-    fc.assert(
+    await fc.assert(
       fc.property(availableArb, chainsArb, roleArb, initialArb, (avail, pairs, smol, initial) => {
         const chains: Record<string, string[]> = {};
         for (const [key, list] of pairs) chains[key] = list;

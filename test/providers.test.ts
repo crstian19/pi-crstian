@@ -1,7 +1,7 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { readCachedList, writeCachedList } from "../extensions/providers/cache.ts";
 import { ConfigError, parseProvidersConfig, type ProviderSettings } from "../extensions/providers/config.ts";
@@ -83,9 +83,9 @@ describe("modelOrigins", () => {
     expect(modelOrigins([{ id: "a", owned_by: "openai" }, { id: "b", owned_by: "openai" }]).size).toBe(0);
   });
 
-  it("never yields text that could break the terminal, whatever the server sends", () => {
+  it("never yields text that could break the terminal, whatever the server sends", async () => {
     const owner = fc.oneof(fc.string({ unit: "binary" }), fc.constantFrom("corp", "\x1b[31mred", "a\nb", "", " "), fc.anything());
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(fc.record({ id: fc.string(), owned_by: owner })), (list) => {
         for (const o of modelOrigins(list as never).values()) expect(o).toMatch(/^[\w.-]{1,40}$/);
       }),
@@ -197,8 +197,8 @@ describe("buildModels properties", () => {
   const discovered = fc.array(fc.record({ id, context_length: size, max_model_len: size }, { requiredKeys: ["id"] }), { maxLength: 30 });
   const overrides = fc.dictionary(id, fc.record({ maxTokens: size, contextWindow: size, name: fc.string() }, { requiredKeys: [] }));
 
-  it("returns unique ids, no excluded ids, and sizes pi accepts", () => {
-    fc.assert(
+  it("returns unique ids, no excluded ids, and sizes pi accepts", async () => {
+    await fc.assert(
       fc.property(discovered, overrides, (list, modelOverrides) => {
         const p = provider({ exclude: ["*embed*", "rerank*"], modelOverrides: modelOverrides as ProviderSettings["modelOverrides"] });
         const out = buildModels(p, list as never);
@@ -217,14 +217,14 @@ describe("buildModels properties", () => {
     );
   });
 
-  it("every model gets a cost pi can multiply: four finite, non-negative rates", () => {
+  it("every model gets a cost pi can multiply: four finite, non-negative rates", async () => {
     const rate = fc.oneof(fc.double(), fc.integer({ min: -10, max: 100 }), fc.constant(undefined), fc.constant(null), fc.string({ maxLength: 3 }));
     const cost = fc.oneof(
       fc.constant(undefined),
       fc.constant(null),
       fc.record({ input: rate, output: rate, cacheRead: rate, cacheWrite: rate }, { requiredKeys: [] }),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(fc.record({ id: fc.stringMatching(/^[a-z]{1,6}$/), cost }), { maxLength: 10 }), (list) => {
         for (const m of buildModels(provider({ exclude: [] }), list as never)) {
           for (const kind of ["input", "output", "cacheRead", "cacheWrite"] as const) {
@@ -236,8 +236,8 @@ describe("buildModels properties", () => {
     );
   });
 
-  it("an override name always wins over the discovered id", () => {
-    fc.assert(
+  it("an override name always wins over the discovered id", async () => {
+    await fc.assert(
       fc.property(fc.stringMatching(/^[a-z][a-z0-9.-]{0,10}$/), fc.string({ minLength: 1 }), (modelId, name) => {
         const [m] = buildModels(provider({ exclude: [], modelOverrides: { [modelId]: { name } } }), [{ id: modelId }]);
         expect(m.name).toBe(name);
@@ -319,7 +319,7 @@ describe("startup plan (cache first)", () => {
 
   it("never blocks startup when there is a cached list, whatever its content", async () => {
     const { startupPlan } = await load();
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(fc.record({ id: fc.string() }), { maxLength: 20 }), fc.boolean(), (cached, offline) => {
         expect(startupPlan(provider(), cached, offline).block).toBe(false);
       }),
