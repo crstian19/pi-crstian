@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { cleanTitle, fallbackTitle, MAX_TITLE, titlePrompt } from "../extensions/title/title.ts";
 
@@ -43,8 +43,8 @@ describe("titles from any input", () => {
     fc.array(fc.constantFrom("\x1b", "\x07", "\x9c", "\n", " ", "`", '"', "a", "ñ", "Z", "9", "x".repeat(80), "/cmd "), { maxLength: 40 }).map((p) => p.join("")),
   );
 
-  it("are short, single-line and free of control characters", () => {
-    fc.assert(
+  it("are short, single-line and free of control characters", async () => {
+    await fc.assert(
       fc.property(nasty, (input) => {
         for (const t of [fallbackTitle(input), cleanTitle(input)]) {
           if (t === undefined) continue;

@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { type Action, formatDuration, parseDuration, Timebox } from "../extensions/timebox/timebox.ts";
 
@@ -21,8 +21,8 @@ describe("parseDuration", () => {
     expect(parseDuration(text)).toBeUndefined();
   });
 
-  it("round-trips any whole number of minutes", () => {
-    fc.assert(
+  it("round-trips any whole number of minutes", async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 1, max: 24 * 60 }), (minutes) => {
         expect(parseDuration(formatDuration(minutes * MIN))).toBe(minutes * MIN);
       }),
@@ -100,9 +100,9 @@ describe("Timebox", () => {
     expect(b.allowsWhileWrappingUp("job_start", { command: "sleep 1" })).toBe(false);
   });
 
-  it("each step fires at most once and always in order, for any clock and spend", () => {
+  it("each step fires at most once and always in order, for any clock and spend", async () => {
     const order = ["warn:half", "warn:late", "wrap-up", "stop"];
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.array(fc.tuple(fc.integer({ min: 0, max: 20 * MIN }), fc.double({ min: 0, max: 0.5, noNaN: true })), { maxLength: 40 }),
         fc.option(fc.double({ min: 0.1, max: 5, noNaN: true }), { nil: undefined }),

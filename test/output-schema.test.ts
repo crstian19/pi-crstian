@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { loadSchema, validate } from "../extensions/output-schema/schema.ts";
 
@@ -88,8 +88,8 @@ describe("loadSchema", () => {
     }
   });
 
-  it("never throws on JTD-shaped garbage either", () => {
-    fc.assert(
+  it("never throws on JTD-shaped garbage either", async () => {
+    await fc.assert(
       fc.property(
         fc.constantFrom("elements", "values", "optionalProperties", "properties", "discriminator", "ref", "type", "enum"),
         fc.jsonValue(),
@@ -108,8 +108,8 @@ describe("loadSchema", () => {
     if (!loaded.ok) expect(loaded.error).toContain("is not valid JSON");
   });
 
-  it("never throws on any garbage input", () => {
-    fc.assert(
+  it("never throws on any garbage input", async () => {
+    await fc.assert(
       fc.property(fc.oneof(fc.string(), fc.jsonValue().map(JSON.stringify)), (value) => {
         const loaded = loadSchema(value, throwingRead("ENOENT"));
         expect(loaded.ok === false || (loaded.ok && loaded.schema.type === "object")).toBe(true);
@@ -161,8 +161,8 @@ describe("validate", () => {
     expect(validate(loaded.schema, {}).ok).toBe(false);
   });
 
-  it("never accepts a value missing a required key", () => {
-    fc.assert(
+  it("never accepts a value missing a required key", async () => {
+    await fc.assert(
       fc.property(fc.uniqueArray(fc.string({ maxLength: 8 }), { minLength: 2, maxLength: 5 }), (keys) => {
         const schema = {
           type: "object",

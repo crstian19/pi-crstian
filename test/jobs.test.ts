@@ -1,6 +1,6 @@
 // Adapted test cases from oh-my-pi (https://github.com/can1357/oh-my-pi), MIT License,
 // Copyright (c) 2025 Mario Zechner, 2025-2026 Can Bölük, 2026 Stencil Labs, Inc.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   ASYNC_JOB_LABEL_MAX_CHARS,
@@ -45,8 +45,8 @@ describe("endsWithBackgroundOperator", () => {
     expect(endsWithBackgroundOperator(command)).toBe(expected);
   });
 
-  it("trailing whitespace never changes the decision", () => {
-    fc.assert(
+  it("trailing whitespace never changes the decision", async () => {
+    await fc.assert(
       fc.property(fc.string({ maxLength: 80 }), (command) => {
         const expected = endsWithBackgroundOperator(command);
         expect(endsWithBackgroundOperator(`${command} \t\n`)).toBe(expected);
@@ -54,9 +54,9 @@ describe("endsWithBackgroundOperator", () => {
     );
   });
 
-  it("quoted ampersands never look like a background operator", () => {
+  it("quoted ampersands never look like a background operator", async () => {
     const content = fc.string({ maxLength: 40 }).filter((s) => !/[\\"']/.test(s));
-    fc.assert(
+    await fc.assert(
       fc.property(content, (s) => {
         expect(endsWithBackgroundOperator(`echo "${s}" &`)).toBe(true);
         expect(endsWithBackgroundOperator(`echo "${s}&"`)).toBe(false);
@@ -65,9 +65,9 @@ describe("endsWithBackgroundOperator", () => {
     );
   });
 
-  it("appending a lone & to any safe command is detected, appending && true is not", () => {
+  it("appending a lone & to any safe command is detected, appending && true is not", async () => {
     const pieces = fc.array(fc.constantFrom("echo", "value", "&&", "||", ";", "|", "'&'", '"&"', "2>&1"), { maxLength: 8 });
-    fc.assert(
+    await fc.assert(
       fc.property(pieces, (parts) => {
         const command = parts.join(" ") || "true";
         expect(endsWithBackgroundOperator(`${command} &`)).toBe(true);
@@ -108,14 +108,14 @@ describe("tailWindow", () => {
     expect(result.text).toBe("line4\nline5\n");
   });
 
-  it("is a suffix within both limits", () => {
+  it("is a suffix within both limits", async () => {
     const unit = fc.constantFrom("a", "b", "é", "😀", "\n", " ", "line");
     const text = fc.array(unit, { maxLength: 300 }).map((parts) => parts.join(""));
     const limits = fc.record({
       maxLines: fc.integer({ min: 1, max: 30 }),
       maxBytes: fc.integer({ min: 1, max: 300 }),
     });
-    fc.assert(
+    await fc.assert(
       fc.property(text, limits, (input, { maxLines, maxBytes }) => {
         const result = tailWindow(input, { maxLines, maxBytes });
         expect(input.endsWith(result.text)).toBe(true);

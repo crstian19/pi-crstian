@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { bar, type FooterInfo, formatTokens, levelColor, renderFooter } from "../extensions/brand/footer.ts";
 import { visibleLength } from "../extensions/brand/header.ts";
@@ -93,8 +93,8 @@ describe("Throughput", () => {
     expect(t.history).toEqual([]);
   });
 
-  it("keeps only the last responses and never reports a negative or infinite rate", () => {
-    fc.assert(
+  it("keeps only the last responses and never reports a negative or infinite rate", async () => {
+    await fc.assert(
       fc.property(
         fc.array(fc.tuple(fc.nat(5000), fc.nat(3000), fc.nat(5000), fc.option(fc.nat(2000), { nil: undefined })), { maxLength: 40 }),
         (responses) => {
@@ -235,8 +235,8 @@ describe("renderFooter", () => {
     expect(text).toMatch(/^[\x20-\x7e↑↓│▁▂▃▄▅▆▇█▰▱●μ…–·]*$/u);
   });
 
-  it("never draws a line wider than the terminal", () => {
-    fc.assert(
+  it("never draws a line wider than the terminal", async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 10, max: 260 }), fc.string({ maxLength: 60 }), fc.option(fc.string({ maxLength: 30 }), { nil: undefined }), (w, cwd, branch) => {
         for (const line of renderFooter(w, { ...info, cwd: `/x/${cwd}`, branch })) expect(visibleLength(line)).toBeLessThanOrEqual(w);
       }),

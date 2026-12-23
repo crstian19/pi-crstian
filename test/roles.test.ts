@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it, vi } from "vitest";
 import { visibleLength } from "../extensions/brand/header.ts";
 import { switchCompletions } from "../extensions/roles/completions.ts";
@@ -92,8 +92,8 @@ describe("fuzzy matching", () => {
     expect(filterModels("deepseek v4", MODELS).map((m) => m.id)).toContain("deepseek-v4-flash");
   });
 
-  it("the exact provider/id always ranks first and only matching models come back", () => {
-    fc.assert(
+  it("the exact provider/id always ranks first and only matching models come back", async () => {
+    await fc.assert(
       fc.property(fc.constantFrom(...MODELS), fc.string({ maxLength: 6 }), (m, noise) => {
         expect(filterModels(modelKey(m), MODELS)[0]).toBe(m);
         const hits = filterModels(noise, MODELS);
@@ -128,8 +128,8 @@ describe("resolveSelector", () => {
     expect(resolveSelector(selector, MODELS, roles).error).toContain(message);
   });
 
-  it("any listed model resolves to itself by provider/id", () => {
-    fc.assert(
+  it("any listed model resolves to itself by provider/id", async () => {
+    await fc.assert(
       fc.property(fc.constantFrom(...MODELS), fc.constantFrom("", ":high", ":off"), (m, level) => {
         expect(resolveSelector(`${modelKey(m)}${level}`, MODELS, {}).model).toBe(m);
       }),
@@ -280,9 +280,9 @@ describe("picker", () => {
     expect(s.current()).toBeUndefined();
   });
 
-  it("never draws wider than the terminal and always shows the selected row", () => {
+  it("never draws wider than the terminal and always shows the selected row", async () => {
     const many = Array.from({ length: 60 }, (_, i) => ({ value: `p/model-${i}`, label: `p/model-${i}`, detail: "x".repeat(i), tags: ["SMOL"] }));
-    fc.assert(
+    await fc.assert(
       fc.property(fc.integer({ min: 12, max: 200 }), fc.nat(120), (w, moves) => {
         const s = new PickerState(many, (q, all) => all.filter((i) => i.value.includes(q)));
         s.move(moves);

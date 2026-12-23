@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -190,8 +190,8 @@ describe("URL validation", () => {
     expect(() => validateUrl(url)).toThrow();
   });
 
-  it("property: anything accepted is http(s) with a host", () => {
-    fc.assert(
+  it("property: anything accepted is http(s) with a host", async () => {
+    await fc.assert(
       fc.property(fc.string(), (input) => {
         if (!isAllowedUrl(input)) return;
         const url = validateUrl(input);
@@ -202,9 +202,9 @@ describe("URL validation", () => {
     );
   });
 
-  it("property: forbidden schemes are never accepted, whatever follows", () => {
+  it("property: forbidden schemes are never accepted, whatever follows", async () => {
     const schemes = ["file", "javascript", "data", "vbscript", "about", "blob", "ftp", "ws", "wss", "mailto", "jar"];
-    fc.assert(
+    await fc.assert(
       fc.property(fc.constantFrom(...schemes), fc.string(), (scheme, rest) => {
         expect(isAllowedUrl(`${scheme}:${rest}`)).toBe(false);
         expect(isAllowedUrl(`  ${scheme.toUpperCase()}:${rest}`)).toBe(false);
@@ -323,7 +323,7 @@ describe("private address guard", () => {
     expect(calls).toEqual(["https://93.184.216.34/"]);
   });
 
-  it("property: every IPv4 and IPv4-mapped address in the blocked ranges is refused", () => {
+  it("property: every IPv4 and IPv4-mapped address in the blocked ranges is refused", async () => {
     const referencePrivate = ([a, b, c]: number[]) =>
       a === 0 ||
       a === 10 ||
@@ -335,7 +335,7 @@ describe("private address guard", () => {
       (a === 192 && b === 168) ||
       (a === 198 && (b === 18 || b === 19)) ||
       a >= 224;
-    fc.assert(
+    await fc.assert(
       fc.property(fc.integer({ min: 0, max: 255 }), fc.integer({ min: 0, max: 255 }), fc.integer({ min: 0, max: 255 }), fc.integer({ min: 0, max: 255 }), (a, b, c, d) => {
         const bytes = [a, b, c, d];
         const addr = bytes.join(".");
@@ -362,7 +362,7 @@ describe("private address guard", () => {
       (a === 198 && (b === 18 || b === 19)) ||
       a >= 224;
     await fc.assert(
-      fc.asyncProperty(fc.integer({ min: 0, max: 255 }), fc.integer({ min: 0, max: 255 }), fc.integer({ min: 0, max: 255 }), fc.integer({ min: 0, max: 255 }), async (a, b, c, d) => {
+      fc.property(fc.integer({ min: 0, max: 255 }), fc.integer({ min: 0, max: 255 }), fc.integer({ min: 0, max: 255 }), fc.integer({ min: 0, max: 255 }), async (a, b, c, d) => {
         const bytes = [a, b, c, d];
         const n = (((a << 24) | (b << 16) | (c << 8) | d) >>> 0).toString();
         const url = `http://${n}/`;
@@ -380,10 +380,10 @@ describe("private address guard", () => {
     );
   });
 
-  it("property: 6to4 and local-use NAT64 embed the IPv4 address and follow the same guard", () => {
+  it("property: 6to4 and local-use NAT64 embed the IPv4 address and follow the same guard", async () => {
     const v4 = (bytes: number[]) => bytes.join(".");
     const hex = (n: number) => n.toString(16).padStart(2, "0");
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 255 }),
         fc.integer({ min: 0, max: 255 }),
@@ -412,7 +412,7 @@ describe("private address guard", () => {
       return groups.join(":");
     };
     await fc.assert(
-      fc.asyncProperty(fc.array(fc.integer({ min: 0, max: 255 }), { minLength: 14, maxLength: 14 }), async (rest) => {
+      fc.property(fc.array(fc.integer({ min: 0, max: 255 }), { minLength: 14, maxLength: 14 }), async (rest) => {
         for (const first of [
           [0xfc, rest[0]],
           [0xfd, rest[0]],
@@ -558,9 +558,9 @@ describe("htmlToText", () => {
     expect(withList.text).not.toContain("Menu");
   });
 
-  it("property: never returns script, style or nav contents", () => {
+  it("property: never returns script, style or nav contents", async () => {
     const marker = fc.stringMatching(/^[A-Za-z0-9 _.;:=(){}!-]{1,40}$/).filter((s) => s.trim().length > 0);
-    fc.assert(
+    await fc.assert(
       fc.property(marker, fc.constantFrom("script", "SCRIPT", "style", "nav", "noscript", "svg"), fc.constantFrom("", ' type="text/javascript"', " data-x='>'" ), (text, tag, attrs) => {
         const token = `ZZBEGINZZ${text.trim()}ZZENDZZ`;
         const html = `<p>before</p><${tag}${attrs}>${token}</${tag}><p>after</p>`;
@@ -573,8 +573,8 @@ describe("htmlToText", () => {
     );
   });
 
-  it("property: arbitrary markup without entities never throws and never leaves a real script tag", () => {
-    fc.assert(
+  it("property: arbitrary markup without entities never throws and never leaves a real script tag", async () => {
+    await fc.assert(
       fc.property(fc.string().filter((s) => !s.includes("&")), (html) => {
         const out = htmlToText(html).text;
         expect(out).not.toMatch(/<script\b/i);
@@ -1012,8 +1012,8 @@ describe("structured query (from omp)", () => {
     expect(result.dropped.join(" ")).toContain("after:2999-01-01");
   });
 
-  it("property: arbitrary input never throws and yields a non-empty query", () => {
-    fc.assert(
+  it("property: arbitrary input never throws and yields a non-empty query", async () => {
+    await fc.assert(
       fc.property(fc.string(), (raw) => {
         const parsed = parseSearchQuery(raw);
         expect(parsed.raw).toBe(raw);
@@ -1024,8 +1024,8 @@ describe("structured query (from omp)", () => {
     );
   });
 
-  it("property: parsed site values are bare lowercased hosts or paths", () => {
-    fc.assert(
+  it("property: parsed site values are bare lowercased hosts or paths", async () => {
+    await fc.assert(
       fc.property(fc.domain(), fc.string({ maxLength: 12 }), (domain, rest) => {
         const q = parseSearchQuery(`site:${domain} ${rest}`);
         for (const site of q.sites) {

@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { isBunManaged, planInstall, planPull, type UpdateState } from "../scripts/update-plan.ts";
 
@@ -15,8 +15,8 @@ describe("planPull", () => {
     expect(planPull(state)).toEqual(expected);
   });
 
-  it("only pulls when the checkout is main, clean, behind and not ahead", () => {
-    fc.assert(
+  it("only pulls when the checkout is main, clean, behind and not ahead", async () => {
+    await fc.assert(
       fc.property(fc.constantFrom("main", "feat/x", "HEAD"), fc.boolean(), fc.nat(5), fc.nat(5), (branch, clean, behind, ahead) => {
         const { pull } = planPull({ branch, clean, behind, ahead });
         expect(pull).toBe(branch === "main" && clean && behind > 0 && ahead === 0);

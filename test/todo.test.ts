@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   applyOp,
@@ -110,7 +110,7 @@ describe("normalizeInProgressTask", () => {
     expect(phases[1]?.tasks[0]?.status).toBe("pending");
   });
 
-  it("holds at most one in_progress for any op sequence (property)", () => {
+  it("holds at most one in_progress for any op sequence (property)", async () => {
     const contents = ["t1", "t2", "t3", "t4", "t5"];
     const opArb: fc.Arbitrary<TodoOpEntry> = fc.oneof(
       fc.constant({ op: "view" as const }),
@@ -120,7 +120,7 @@ describe("normalizeInProgressTask", () => {
       fc.record({ op: fc.constant("rm" as const), task: fc.constantFrom(...contents) }),
       fc.record({ op: fc.constant("append" as const), items: fc.array(fc.constantFrom(...contents), { minLength: 1, maxLength: 3 }) }),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(opArb, { maxLength: 30 }), (ops) => {
         let phases: TodoPhase[] = applyOp([], { op: "init", items: ["t1", "t2", "t3"] }).phases;
         for (const op of ops) {
@@ -344,8 +344,8 @@ describe("TodoReminderTracker: completion reminders", () => {
     expect(tracker.takeCompletionReminder(openPhases(), "Done with the refactor.")).toBeDefined();
   });
 
-  it("reminders only ever come from the capped set (property)", () => {
-    fc.assert(
+  it("reminders only ever come from the capped set (property)", async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 1, max: 50 }), (steps) => {
         const tracker = new TodoReminderTracker();
         let reminds = 0;
@@ -412,8 +412,8 @@ describe("TodoReminderTracker: mid-run nudges", () => {
     expect(tracker.takeMidRunNudge(openPhases())).toBeDefined();
   });
 
-  it("does not nudge when nothing is open or on a fresh prompt (property)", () => {
-    fc.assert(
+  it("does not nudge when nothing is open or on a fresh prompt (property)", async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 0, max: 100 }), (calls) => {
         const tracker = new TodoReminderTracker();
         for (let i = 0; i < calls; i++) tracker.onToolResult("bash", false);

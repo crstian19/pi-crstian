@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { fitLine, orderProviders, renderHeader, visibleLength } from "../extensions/brand/header.ts";
 import { COLORS, logo, markBitmap, toAnsi, wordmarkBitmap } from "../extensions/brand/logo.ts";
@@ -37,8 +37,8 @@ describe("logo", () => {
     expect(narrow.cells.length).toBe(8);
   });
 
-  it("every logo line has the same width, whatever the terminal width", () => {
-    fc.assert(
+  it("every logo line has the same width, whatever the terminal width", async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 1, max: 300 }), (w) => {
         const l = logo(w);
         for (const row of l.cells) expect(row.length).toBe(l.width);
@@ -69,8 +69,8 @@ describe("header", () => {
     }
   });
 
-  it("never draws a line wider than the terminal", () => {
-    fc.assert(
+  it("never draws a line wider than the terminal", async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 20, max: 250 }), fc.boolean(), fc.option(fc.string({ maxLength: 80 }), { nil: undefined }), (w, guards, model) => {
         for (const line of renderHeader(w, { ...info, guardsEnabled: guards, model })) expect(visibleLength(line)).toBeLessThanOrEqual(w);
       }),

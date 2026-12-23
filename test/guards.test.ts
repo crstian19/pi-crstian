@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import guards from "../extensions/guards/index.ts";
 import { checkBash, checkToolCall, type GuardEnv, hasAiSignature, removesLines } from "../extensions/guards/rules.ts";
@@ -176,13 +176,13 @@ describe("properties", () => {
   const gitCall = fc.constantFrom("git", "git -C /repo", "git -c user.name=t", "git --no-pager", "GIT_TRACE=0 git", "sudo git");
   const flags = fc.subarray(["-u", "--set-upstream", "-v", "--quiet", "--follow-tags"]);
 
-  it("every way of naming main or master as the push target is denied", () => {
+  it("every way of naming main or master as the push target is denied", async () => {
     const target = fc.constantFrom("main", "master", "refs/heads/main", "refs/heads/master");
     const spec = fc.oneof(
       target.map((t) => t),
       fc.tuple(fc.constantFrom("HEAD", "feat/x", "@"), target).map(([s, t]) => `${s}:${t}`),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(prefix, flags, word, spec, quote, (pre, fl, remote, s, q) => {
         const git = pre.startsWith("git -C") ? pre : `${pre}git `;
         const cmd = `${git}push ${fl.join(" ")} ${remote} ${q(s)}`;
@@ -191,8 +191,8 @@ describe("properties", () => {
     );
   });
 
-  it("pushing any other branch without force is allowed", () => {
-    fc.assert(
+  it("pushing any other branch without force is allowed", async () => {
+    await fc.assert(
       fc.property(prefix, flags, word, branch, quote, (pre, fl, remote, b, q) => {
         const git = pre.startsWith("git -C") ? pre : `${pre}git `;
         expect(decide(`${git}push ${fl.join(" ")} ${remote} ${q(`feat/${b}`)}`)).toBe("allow");
@@ -200,14 +200,14 @@ describe("properties", () => {
     );
   });
 
-  it("an AI trailer anywhere in a commit message is denied", () => {
+  it("an AI trailer anywhere in a commit message is denied", async () => {
     const trailer = fc.constantFrom(
       "Co-Authored-By: Claude <noreply@anthropic.com>",
       "Co-authored-by: Qwen Coder",
       "co-authored-by: GPT-5 <ai@openai.com>",
       "🤖 Generated with Claude Code",
     );
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(word, { maxLength: 6 }), trailer, fc.array(word, { maxLength: 6 }), (before, t, after) => {
         const msg = [...before, t, ...after].join(" ");
         expect(decide(`git commit -m "feat: x" -m "${msg}"`)).toBe("deny");
@@ -215,8 +215,8 @@ describe("properties", () => {
     );
   });
 
-  it("the trailer is caught however git is invoked", () => {
-    fc.assert(
+  it("the trailer is caught however git is invoked", async () => {
+    await fc.assert(
       fc.property(prefix, gitCall, fc.constantFrom("commit", "tag -a v1", "merge feat/x", "notes add"), (pre, g, sub) => {
         const p = pre.startsWith("git -C") ? "" : pre;
         expect(decide(`${p}${g} ${sub} -m "x" -m "Co-Authored-By: Claude <noreply@anthropic.com>"`)).toBe("deny");
@@ -224,8 +224,8 @@ describe("properties", () => {
     );
   });
 
-  it("commit messages made of plain words are allowed", () => {
-    fc.assert(
+  it("commit messages made of plain words are allowed", async () => {
+    await fc.assert(
       fc.property(fc.array(word, { minLength: 1, maxLength: 10 }), (words) => {
         fc.pre(!hasAiSignature(words.join(" ")));
         expect(decide(`git commit -m "fix: ${words.join(" ")}"`)).toBe("allow");
@@ -233,9 +233,9 @@ describe("properties", () => {
     );
   });
 
-  it("removesLines is true exactly when a non-empty old line is missing", () => {
+  it("removesLines is true exactly when a non-empty old line is missing", async () => {
     const line = fc.stringMatching(/^[a-z*./!]{1,8}$/);
-    fc.assert(
+    await fc.assert(
       fc.property(fc.uniqueArray(line, { maxLength: 8 }), fc.array(line, { maxLength: 4 }), fc.nat(8), (old, extra, drop) => {
         const kept = old.length > 0 ? old.filter((_, i) => i !== drop % old.length) : old;
         expect(removesLines(old.join("\n"), [...old, ...extra].join("\n"))).toBe(false);
