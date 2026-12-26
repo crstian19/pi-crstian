@@ -15,7 +15,7 @@ Install pi first, any way you like: `bun add -g @earendil-works/pi-coding-agent`
 
 <!-- x-release-please-start-version -->
 ```bash
-pi install git:github.com/crstian19/pi-crstian@v0.2.2
+pi install git:github.com/crstian19/pi-crstian@v0.3.0
 ```
 <!-- x-release-please-end -->
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/crstian19/pi-crstian/compare/v0.2.2...v0.3.0) (2026-12-26)
+
+
+### Features
+
+* **providers:** read model cost from the discovered list ([#1](https://github.com/crstian19/pi-crstian/issues/1)) ([0455c81](https://github.com/crstian19/pi-crstian/commit/0455c81711c5c2e07c2afb3ebff5de7e34ead051))
+
 ## [0.2.2](https://github.com/crstian19/pi-crstian/compare/v0.2.1...v0.2.2) (2026-12-21)
 
 
