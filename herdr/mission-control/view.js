@@ -92,15 +92,17 @@ export function clock(/** @type {number | null} */ at, /** @type {number} */ now
   return `${date.getDate()} ${months[date.getMonth()]} ${hhmm}`;
 }
 
-/** What a key does while the panel has the keyboard, or null. `sections` counts its scroll stops. */
-export function keyAction(key, { at, sections, prs }) {
-  const last = Math.max(0, sections - 1);
-  if (key === "down" || key === "j") return { type: "scroll", to: Math.min(last, at + 1) };
-  if (key === "up" || key === "k") return { type: "scroll", to: Math.max(0, at - 1) };
+/** What a key does while the panel has the keyboard, or null. `links` has one entry per row, its
+ *  URL or null; `at` is the selected row. */
+export function keyAction(key, { at, links }) {
+  const last = Math.max(0, links.length - 1);
+  if (key === "down" || key === "j") return { type: "select", to: Math.min(last, at + 1) };
+  if (key === "up" || key === "k") return { type: "select", to: Math.max(0, at - 1) };
   if (key === "escape" || key === "left" || key === "h") return { type: "leave" };
   if (key === "q") return { type: "hide" };
-  const pr = key === "o" ? prs[0] : /^[1-9]$/.test(key) ? prs[Number(key) - 1] : null;
-  return pr ? { type: "open", url: pr.url } : null;
+  const urls = links.filter(Boolean);
+  const url = key === "enter" ? links[at] : key === "o" ? urls[0] : /^[1-9]$/.test(key) ? urls[Number(key) - 1] : null;
+  return url ? { type: "open", url } : null;
 }
 
 /** The key bound to an action, as people write it ("Ctrl+Shift+G"), or "". */

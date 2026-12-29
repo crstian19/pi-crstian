@@ -109,14 +109,15 @@ describe("panel helpers", () => {
 });
 
 describe("panel keys", () => {
-  const panel = { at: 1, sections: 4, prs: [{ url: "https://x/1" }, { url: "https://x/2" }] };
+  const panel = { at: 1, links: [null, "https://x/1", "https://x/2", null] };
 
   it.each([
-    ["down", { type: "scroll", to: 2 }],
-    ["k", { type: "scroll", to: 0 }],
+    ["down", { type: "select", to: 2 }],
+    ["k", { type: "select", to: 0 }],
     ["escape", { type: "leave" }],
     ["h", { type: "leave" }],
     ["q", { type: "hide" }],
+    ["enter", { type: "open", url: "https://x/1" }],
     ["o", { type: "open", url: "https://x/1" }],
     ["2", { type: "open", url: "https://x/2" }],
     ["3", null],
@@ -124,17 +125,21 @@ describe("panel keys", () => {
     ["x", null],
   ])("%s", (key, action) => expect(keyAction(key, panel)).toEqual(action));
 
-  it("opens nothing without pull requests", () => expect(keyAction("o", { ...panel, prs: [] })).toBeNull());
+  it("opens nothing from a row without a link", () => {
+    expect(keyAction("enter", { ...panel, at: 0 })).toBeNull();
+    expect(keyAction("o", { at: 0, links: [] })).toBeNull();
+  });
 
-  it("never scrolls out of its sections", () => {
+  it("always selects a row that exists", () => {
     fc.assert(
-      fc.property(fc.nat(12), fc.array(fc.constantFrom("up", "down", "j", "k"), { maxLength: 40 }), (sections, presses) => {
+      fc.property(fc.nat(12), fc.array(fc.constantFrom("up", "down", "j", "k"), { maxLength: 40 }), (count, presses) => {
+        const links = Array(count).fill(null);
         let at = 0;
         for (const key of presses) {
-          const action = keyAction(key, { at, sections, prs: [] });
-          if (action?.type === "scroll") at = action.to as number;
+          const action = keyAction(key, { at, links });
+          if (action?.type === "select") at = action.to as number;
           expect(at).toBeGreaterThanOrEqual(0);
-          expect(at).toBeLessThanOrEqual(Math.max(0, sections - 1));
+          expect(at).toBeLessThanOrEqual(Math.max(0, count - 1));
         }
       }),
     );

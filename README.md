@@ -124,7 +124,8 @@ Install the panel with `bun run install-panel`, then add this block to a `row` o
 
 | Key | What it does |
 |---|---|
-| `↑` `↓` or `k` `j` | Move through its sections |
+| `↑` `↓` or `k` `j` | Move through its rows |
+| `Enter` | Open the selected pull request |
 | `1`-`9`, `o` | Open that pull request, or the first one |
 | `Esc`, `←` or `h` | Back to the terminal |
 | `q` | Hide the panel |

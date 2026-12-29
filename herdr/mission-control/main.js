@@ -34,14 +34,18 @@ export default class MissionControl extends View {
     Object.assign(this, { address: null, raw: null, mission: null, reading: null, readAt: 0 });
     cx.timer.every(LOCAL_MS, (cx) => this.refresh(cx));
     cx.timer.every(CLOCK_MS, (cx) => cx.notify());
-    this.refresh(cx);
     this.at = 0;
+    this.links = [];
+    this.stops = [];
+    this.keyboard = false;
     this.scroll = ScrollHandle.new();
     this.handle = cx.focus_handle();
+    this.refresh(cx);
     // pane.go gives the panel the keyboard with this command.
     cx.spawn(async (cx) => {
       for (;;) {
         if ((await nextCommand()) !== "focus") continue;
+        this.keyboard = true;
         this.handle.focus();
         cx.notify();
       }
@@ -51,21 +55,30 @@ export default class MissionControl extends View {
   key(event, cx) {
     const { control, alt, platform } = event.modifiers;
     if (control || alt || platform) return;
-    const action = keyAction(event.key, { at: this.at, sections: this.mission ? this.sections : 0, prs: this.mission?.prs ?? [] });
+    const action = keyAction(event.key, { at: this.at, links: this.mission ? this.links : [] });
     if (!action) return;
     cx.stop_propagation();
-    if (action.type === "scroll") {
+    if (action.type === "select") {
       this.at = action.to;
-      this.scroll.scroll_to_item(action.to);
+      // From the first row the goal above it comes back too.
+      this.scroll.scroll_to_item(action.to === 0 ? 0 : (this.stops[action.to] ?? 0));
       cx.notify();
     } else if (action.type === "open") openLink(action.url);
-    else if (action.type === "leave") run("pane.go", { direction: "left" });
+    else if (action.type === "leave") this.leave();
     else if (action.type === "hide") this.hide();
+  }
+
+  // Gives the keyboard back to the pane it came from.
+  leave() {
+    this.keyboard = false;
+    const pane = focused()?.pane;
+    if (pane) run("pane.focus", { pane });
+    else run("pane.go", { direction: "left" });
   }
 
   // Hiding it with the keyboard in it would leave the keys nowhere.
   hide() {
-    if (this.handle.is_focused()) run("pane.go", { direction: "left" });
+    if (this.handle.is_focused()) this.leave();
     run("layout.hide", { id: BLOCK });
   }
 
@@ -78,6 +91,10 @@ export default class MissionControl extends View {
 
   refresh(cx) {
     if (window()?.visible === false) return;
+    if (this.keyboard && !this.handle.is_focused()) {
+      this.keyboard = false; // Left with another key or a click elsewhere.
+      cx.notify();
+    }
     const address = this.follow();
     const moved = address !== this.address;
     if (moved) Object.assign(this, { address, raw: null, mission: null, readAt: 0, at: 0 });
@@ -103,26 +120,28 @@ export default class MissionControl extends View {
     });
   }
 
-  section(t, title, rows, color = t.dim) {
-    if (!rows.length) return null;
-    return v_flex().gap(6)
-      .child(div().text_size(11).font_semibold().text_color(color).child(title))
-      .children(rows);
+  // The flat list the body draws, so that every row can be scrolled to: its headings and rows.
+  lines(t, mission, now) {
+    const age = (at) => (at === null ? "" : duration(now - at));
+    const task = (mark, color, strong, note) => (item) => ({ mark, color, text: item.text, note: note(item), strong });
+    const sections = [
+      { title: "Needs you", color: t.blocked, rows: mission.needs.map(task("!", t.blocked, true, (need) => age(need.since))) },
+      { title: "In progress", rows: mission.doing.map(task("●", t.working, true, (doing) => age(doing.startedAt))) },
+      { title: "Pull requests", rows: mission.prs.map((pr) => ({ mark: "↗", color: t.accent, text: pr.label, note: clock(pr.openedAt, now), url: pr.url, strong: true })) },
+      { title: "Not started", rows: mission.next.map(task("○", t.dim, false, () => "")) },
+      { title: "Done", rows: mission.done.map(task("✓", t.done, false, took)) },
+    ];
+    if (mission.doneHidden) sections.at(-1).rows.push({ mark: "", color: t.dim, text: `and ${mission.doneHidden} more` });
+    return sections.filter(({ rows }) => rows.length).flatMap(({ title, color = t.dim, rows }) => [{ title, color }, ...rows]);
   }
 
-  row(t, { mark, color, text, note, strong = false }) {
-    return h_flex().items_start().gap(8).text_size(12.5)
+  row(t, { mark, color, text, note, strong = false, url }, index) {
+    return h_flex().id(`mission-row-${index}`).items_start().flex_none().gap(8).px(6).py(3).mx(-6).rounded(6).text_size(12.5)
+      .when(this.keyboard && index === this.at, (el) => el.bg(t.selected))
+      .when(Boolean(url), (el) => el.cursor_pointer().hover((s) => s.bg(t.hover)).on_click(() => openLink(url)))
       .child(div().w(10).flex_none().text_color(color).child(mark))
-      .child(div().flex_1().min_w(0).text_color(strong ? t.foreground : t.muted).child(text))
+      .child(div().flex_1().min_w(0).text_color(url ? t.accent : strong ? t.foreground : t.muted).child(text))
       .when(Boolean(note), (el) => el.child(div().flex_none().text_size(11).text_color(t.dim).child(note)));
-  }
-
-  prRow(t, pr, now) {
-    return h_flex().id(`pr-${pr.url}`).items_center().gap(8).px(6).py(4).mx(-6).rounded(6).text_size(12.5)
-      .hover((el) => el.bg(t.hover))
-      .on_click(() => openLink(pr.url))
-      .child(div().flex_1().min_w(0).truncate().text_color(t.accent).child(`${pr.label} ↗`))
-      .child(div().flex_none().text_size(11).text_color(t.dim).child(clock(pr.openedAt, now)));
   }
 
   header(t, mission) {
@@ -146,28 +165,27 @@ export default class MissionControl extends View {
 
   body(t, mission) {
     const now = Date.now();
-    const age = (at) => (at === null ? "" : duration(now - at));
-    const more = mission.doneHidden ? [this.row(t, { mark: "", color: t.dim, text: `and ${mission.doneHidden} more` })] : [];
-    const sections = [
-      this.section(t, "Needs you", mission.needs.map((need) => this.row(t, { mark: "!", color: t.blocked, text: need.text, note: age(need.since), strong: true })), t.blocked),
-      this.section(t, "In progress", mission.doing.map((task) => this.row(t, { mark: "●", color: t.working, text: task.text, note: age(task.startedAt), strong: true }))),
-      this.section(t, "Pull requests", mission.prs.map((pr) => this.prRow(t, pr, now))),
-      this.section(t, "Not started", mission.next.map((task) => this.row(t, { mark: "○", color: t.dim, text: task.text }))),
-      this.section(t, "Done", [...mission.done.map((task) => this.row(t, { mark: "✓", color: t.done, text: task.text, note: took(task) })), ...more]),
-    ].filter(Boolean);
-    this.sections = sections.length + 2; // The goal above them and the date below.
-    return v_flex().id("mission-body").flex_1().min_h(0).overflow_y_scrollbar().track_scroll(this.scroll).p(12).gap(16)
-      .child(v_flex().gap(8)
+    const lines = this.lines(t, mission, now);
+    const rows = lines.filter((line) => !line.title);
+    this.links = rows.map((row) => row.url ?? null);
+    this.stops = rows.map((row) => lines.indexOf(row) + 1); // The goal is the first child.
+    this.at = Math.max(0, Math.min(this.at, rows.length - 1));
+    return v_flex().id("mission-body").flex_1().min_h(0).overflow_y_scrollbar().track_scroll(this.scroll).p(12)
+      .child(v_flex().flex_none().gap(8)
         .child(div().text_size(14).font_semibold().text_color(t.foreground).child(mission.goal || "No goal yet"))
         .children([this.progress(t, mission.progress)].filter(Boolean)))
-      .children(sections)
-      .child(div().text_size(11).text_color(t.dim).child(`Updated ${clock(mission.updatedAt, now)}`));
+      .children(lines.map((line) => (line.title
+        ? div().flex_none().pt(16).pb(3).text_size(11).font_semibold().text_color(line.color).child(line.title)
+        : this.row(t, line, rows.indexOf(line)))))
+      .child(div().flex_none().pt(16).text_size(11).text_color(t.dim).child(`Updated ${clock(mission.updatedAt, now)}`));
   }
 
   render() {
     const t = theme();
     const { mission } = this;
     return v_flex().id("mission-control").track_focus(this.handle).on_key_down((event, cx) => this.key(event, cx))
+      // A click here must not take the keyboard from the terminal you were typing in.
+      .on_mouse_up("left", () => { if (this.handle.is_focused()) this.leave(); })
       .size_full().bg(t.background).border(1).border_color(t.border).focus((el) => el.border_color(t.accent)).rounded(10).overflow_hidden()
       .child(this.header(t, mission))
       .child(mission ? this.body(t, mission) : div().p(12).text_size(12.5).text_color(t.dim).child("Nothing tracked for this agent yet. The panel follows the pi agent you focus."));
