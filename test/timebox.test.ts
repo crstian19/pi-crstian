@@ -76,6 +76,7 @@ describe("Timebox", () => {
   it("only lets reading and reporting through while wrapping up", () => {
     const b = box();
     expect(b.allowsWhileWrappingUp("read", { path: "x" })).toBe(true);
+    expect(b.allowsWhileWrappingUp("mission", { needs_you: ["merge app#3"] })).toBe(true);
     expect(b.allowsWhileWrappingUp("bash", { command: 'hc send t7 "done: a; pending: b"' })).toBe(true);
     expect(b.allowsWhileWrappingUp("bash", { command: "git status --short" })).toBe(true);
     expect(b.allowsWhileWrappingUp("bash", { command: "git status && git log --oneline -3" })).toBe(true);

@@ -107,6 +107,7 @@ export class Timebox {
   allowsWhileWrappingUp(toolName: string, input: unknown): boolean {
     if (toolName === "read" || toolName === "grep" || toolName === "find" || toolName === "ls") return true;
     if (["job_output", "job_list", "job_wait", "job_kill", "wait"].includes(toolName)) return true;
+    if (toolName === "mission") return true; // How the agent leaves what it needs in the user's panel.
     if (toolName !== "bash") return false;
     const command = String((input as { command?: unknown })?.command ?? "");
     // No command substitution: it could run anything inside an allowed command.

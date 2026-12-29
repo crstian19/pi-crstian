@@ -103,6 +103,25 @@ hc run --bg --name <name> --cwd <repo> pi --timebox 45m --model <provider>/<mode
 
 A `todo` tool for multi-step work: a list of tasks grouped in phases, one in progress at a time. `/todos` prints it, and the footer shows `todo 3/7`. If the agent tries to stop with open tasks, or works for a long time without updating the list, it gets a reminder.
 
+### mission: a panel with goal, needs and progress
+
+Under [herdr](https://herdr.dev), a panel beside the terminal shows what the focused pi agent is doing, so you do not have to scroll back through the chat:
+
+- **Goal:** worded by the agent, or the session title until then.
+- **Needs you:** what only you can decide or do, with the agent's recommendation, and any question open in the terminal.
+- **Tasks:** from the `todo` list, with how long each one took.
+- **Pull requests:** the ones opened with `gh pr create` or `glab mr create`. Click one to open it.
+
+Only the goal and the needs depend on the model, through a small `mission` tool. The rest comes from the session. The state is one JSON file per terminal in `~/.local/state/pi-crstian/mission/`, readable only by you and dropped after a month. Outside herdr and in headless runs (`pi -p`) the extension stays off.
+
+Install the panel with `bun run install-panel`, then add this block to a `row` of your herdr layout:
+
+```json
+{ "id": "mission-control", "type": "block", "content": { "mod": "mission-control" }, "size": { "px": 300 }, "min": 220, "max": 520 }
+```
+
+`"ctrl-shift-g": "layout.toggle:mission-control"` in `keys.json` shows and hides it. Agents on machines added with `hc machine add` work too, if the extension is installed there.
+
 ### fallback: switch model on rate limits
 
 When a request still fails after pi's retries (429, quota, overload, timeout, 5xx), the next model in the chain takes over and the interrupted turn continues. Chains live in `fallback.json` (`PI_CRSTIAN_FALLBACK`). Without the file, fallback is off.
