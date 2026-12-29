@@ -2,7 +2,7 @@ import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { STATE_VERSION as WRITTEN } from "../extensions/mission/mission.ts";
 import { missionDir, missionFile } from "../extensions/mission/store.ts";
-import { clock, duration, isWebLink, locate, onScreen, parseMission, STATE_VERSION, took } from "../herdr/mission-control/view.js";
+import { clock, duration, isWebLink, keyAction, locate, onScreen, parseMission, STATE_VERSION, shortcut, took } from "../herdr/mission-control/view.js";
 
 const MIN = 60_000;
 const state = (fields: object) => JSON.stringify({ version: STATE_VERSION, status: "idle", updatedAt: 1, needsYou: [], tasks: [], prs: [], ...fields });
@@ -105,5 +105,44 @@ describe("panel helpers", () => {
     const at = new Date(2026, 11, 28, 9, 5).getTime();
     expect(clock(at, at + MIN)).toBe("09:05");
     expect(clock(at, at + 48 * 60 * MIN)).toBe("28 Dec 09:05");
+  });
+});
+
+describe("panel keys", () => {
+  const panel = { at: 1, sections: 4, prs: [{ url: "https://x/1" }, { url: "https://x/2" }] };
+
+  it.each([
+    ["down", { type: "scroll", to: 2 }],
+    ["k", { type: "scroll", to: 0 }],
+    ["escape", { type: "leave" }],
+    ["h", { type: "leave" }],
+    ["q", { type: "hide" }],
+    ["o", { type: "open", url: "https://x/1" }],
+    ["2", { type: "open", url: "https://x/2" }],
+    ["3", null],
+    ["0", null],
+    ["x", null],
+  ])("%s", (key, action) => expect(keyAction(key, panel)).toEqual(action));
+
+  it("opens nothing without pull requests", () => expect(keyAction("o", { ...panel, prs: [] })).toBeNull());
+
+  it("never scrolls out of its sections", () => {
+    fc.assert(
+      fc.property(fc.nat(12), fc.array(fc.constantFrom("up", "down", "j", "k"), { maxLength: 40 }), (sections, presses) => {
+        let at = 0;
+        for (const key of presses) {
+          const action = keyAction(key, { at, sections, prs: [] });
+          if (action?.type === "scroll") at = action.to as number;
+          expect(at).toBeGreaterThanOrEqual(0);
+          expect(at).toBeLessThanOrEqual(Math.max(0, sections - 1));
+        }
+      }),
+    );
+  });
+
+  it("names the key bound to an action, or nothing", () => {
+    const keys = [{ keys: "ctrl-shift-g", action: "layout.toggle:mission-control" }];
+    expect(shortcut(keys, "layout.toggle:mission-control")).toBe("Ctrl+Shift+G");
+    expect(shortcut(keys, "app.help")).toBe("");
   });
 });

@@ -91,3 +91,20 @@ export function clock(/** @type {number | null} */ at, /** @type {number} */ now
   const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   return `${date.getDate()} ${months[date.getMonth()]} ${hhmm}`;
 }
+
+/** What a key does while the panel has the keyboard, or null. `sections` counts its scroll stops. */
+export function keyAction(key, { at, sections, prs }) {
+  const last = Math.max(0, sections - 1);
+  if (key === "down" || key === "j") return { type: "scroll", to: Math.min(last, at + 1) };
+  if (key === "up" || key === "k") return { type: "scroll", to: Math.max(0, at - 1) };
+  if (key === "escape" || key === "left" || key === "h") return { type: "leave" };
+  if (key === "q") return { type: "hide" };
+  const pr = key === "o" ? prs[0] : /^[1-9]$/.test(key) ? prs[Number(key) - 1] : null;
+  return pr ? { type: "open", url: pr.url } : null;
+}
+
+/** The key bound to an action, as people write it ("Ctrl+Shift+G"), or "". */
+export function shortcut(bindings, action) {
+  const bound = bindings.find((binding) => binding.action === action)?.keys ?? "";
+  return bound.split("-").map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join("+");
+}

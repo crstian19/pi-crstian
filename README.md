@@ -120,7 +120,16 @@ Install the panel with `bun run install-panel`, then add this block to a `row` o
 { "id": "mission-control", "type": "block", "content": { "mod": "mission-control" }, "size": { "px": 300 }, "min": 220, "max": 520 }
 ```
 
-`"ctrl-shift-g": "layout.toggle:mission-control"` in `keys.json` shows and hides it. Agents on machines added with `hc machine add` work too, if the extension is installed there.
+`"ctrl-shift-g": "layout.toggle:mission-control"` in `keys.json` shows and hides it; the `×` in its header hides it too. `pane.go` (`alt-l`) moves the keyboard into the panel, and there:
+
+| Key | What it does |
+|---|---|
+| `↑` `↓` or `k` `j` | Move through its sections |
+| `1`-`9`, `o` | Open that pull request, or the first one |
+| `Esc`, `←` or `h` | Back to the terminal |
+| `q` | Hide the panel |
+
+Agents on machines added with `hc machine add` work too, if the extension is installed there.
 
 ### fallback: switch model on rate limits
 
