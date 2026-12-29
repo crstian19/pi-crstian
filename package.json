@@ -30,8 +30,7 @@
     "import-omp": "bun scripts/import-omp.ts",
     "smoke": "node scripts/smoke.mjs",
     "update": "bun scripts/update.ts",
-    "install-updater": "sh scripts/install-updater.sh",
-    "install-panel": "sh scripts/install-panel.sh"
+    "install-updater": "sh scripts/install-updater.sh"
   },
   "dependencies": {
     "yaml": "2.9.1"

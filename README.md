@@ -103,7 +103,7 @@ hc run --bg --name <name> --cwd <repo> pi --timebox 45m --model <provider>/<mode
 
 A `todo` tool for multi-step work: a list of tasks grouped in phases, one in progress at a time. `/todos` prints it, and the footer shows `todo 3/7`. If the agent tries to stop with open tasks, or works for a long time without updating the list, it gets a reminder.
 
-### mission: a panel with goal, needs and progress
+### mission: goal, needs and progress for a panel
 
 Under [herdr](https://herdr.dev), a panel beside the terminal shows what the focused pi agent is doing, so you do not have to scroll back through the chat:
 
@@ -114,21 +114,11 @@ Under [herdr](https://herdr.dev), a panel beside the terminal shows what the foc
 
 Only the goal and the needs depend on the model, through a small `mission` tool. The rest comes from the session. The state is one JSON file per terminal in `~/.local/state/pi-crstian/mission/`, readable only by you and dropped after a month. Outside herdr and in headless runs (`pi -p`) the extension stays off.
 
-Install the panel with `bun run install-panel`, then add this block to a `row` of your herdr layout:
+The panel is the Mission control module of [herdr-glow](https://github.com/crstian19/herdr-glow), which works in any layout and also follows other agents. From a clone of it:
 
-```json
-{ "id": "mission-control", "type": "block", "content": { "mod": "mission-control" }, "size": { "px": 300 }, "min": 220, "max": 520 }
+```bash
+node bin/herdr-modules.mjs add mission-control
 ```
-
-`"ctrl-shift-g": "layout.toggle:mission-control"` in `keys.json` shows and hides it; the `×` in its header hides it too. `pane.go` (`alt-l`) moves the keyboard into the panel, and there:
-
-| Key | What it does |
-|---|---|
-| `↑` `↓` or `k` `j` | Move through its rows |
-| `Enter` | Open the selected pull request |
-| `1`-`9`, `o` | Open that pull request, or the first one |
-| `Esc`, `←` or `h` | Back to the terminal |
-| `q` | Hide the panel |
 
 Agents on machines added with `hc machine add` work too, if the extension is installed there.
 

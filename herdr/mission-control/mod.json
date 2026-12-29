@@ -1,6 +1,0 @@
-{
-  "place": "none",
-  "title": "Mission control",
-  "focusable": true,
-  "palette": [{ "title": "Toggle mission control", "command": "layout.toggle", "args": { "id": "mission-control" }, "words": "goal tasks agent panel" }]
-}
