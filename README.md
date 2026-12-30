@@ -109,10 +109,11 @@ Under [herdr](https://herdr.dev), a panel beside the terminal shows what the foc
 
 - **Goal:** worded by the agent, or the session title until then.
 - **Needs you:** what only you can decide or do, with the agent's recommendation, and any question open in the terminal.
+- **Done:** what each finished piece changed, in the agent's words. It is reminded with each request, after a commit or a pull request change, and after many quiet steps.
 - **Tasks:** from the `todo` list, with how long each one took.
 - **Pull requests:** the ones opened with `gh pr create` or `glab mr create`. Click one to open it.
 
-Only the goal and the needs depend on the model, through a small `mission` tool. The rest comes from the session. The state is one JSON file per terminal in `~/.local/state/pi-crstian/mission/`, readable only by you and dropped after a month. Outside herdr and in headless runs (`pi -p`) the extension stays off.
+Only the goal, the needs and what is done depend on the model, through a small `mission` tool. The rest comes from the session. The state is one JSON file per terminal in `~/.local/state/pi-crstian/mission/`, readable only by you and dropped after a month. Outside herdr and in headless runs (`pi -p`) the extension stays off.
 
 The panel is the Mission control module of [herdr-glow](https://github.com/crstian19/herdr-glow), which works in any layout and also follows other agents. From a clone of it:
 

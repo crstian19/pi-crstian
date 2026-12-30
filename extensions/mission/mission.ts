@@ -7,6 +7,10 @@ export const STATE_VERSION = 1;
 const GOAL_MAX = 200;
 const NEED_MAX = 240;
 const NEEDS_MAX = 5;
+const TITLE_MAX = 80;
+const DONE_MAX = 30;
+/** The list the panel draws: the same contract as `reader/list.mjs` in herdr-glow. */
+const LIST_VERSION = 1;
 
 export type MissionStatus = "working" | "asking" | "idle" | "ended";
 
@@ -18,9 +22,23 @@ export interface MissionTask {
   finishedAt?: number;
 }
 
-export interface MissionNeed {
+/** A line of the panel: a short name and what it means for somebody who has not read the chat. */
+export interface MissionLine {
+  title: string;
   text: string;
+  url?: string;
+}
+
+export interface MissionNeed {
+  /** Missing in sessions from before the needs had a name. */
+  title?: string;
+  text: string;
+  url?: string;
   since: number;
+}
+
+export interface MissionDone extends MissionLine {
+  at: number;
 }
 
 export interface MissionPr {
@@ -34,6 +52,7 @@ export interface Mission {
   request?: string;
   goal?: string;
   needsYou: MissionNeed[];
+  done: MissionDone[];
   tasks: MissionTask[];
   prs: MissionPr[];
 }
@@ -41,10 +60,12 @@ export interface Mission {
 /** What the `mission` tool takes. An omitted field keeps its value. */
 export interface MissionUpdate {
   goal?: string;
-  needs_you?: string[];
+  /** Plain strings come from sessions saved by an older version. */
+  needs_you?: (string | MissionLine)[];
+  done?: MissionLine[];
 }
 
-export const emptyMission = (): Mission => ({ needsYou: [], tasks: [], prs: [] });
+export const emptyMission = (): Mission => ({ needsYou: [], done: [], tasks: [], prs: [] });
 
 /** One line without control characters, cut at `max` characters. */
 function oneLine(text: string, max: number): string {
@@ -63,10 +84,46 @@ export function applyUpdate(mission: Mission, update: MissionUpdate, at: number)
   const next = { ...mission };
   if (update.goal !== undefined) next.goal = oneLine(update.goal, GOAL_MAX) || mission.goal;
   if (update.needs_you !== undefined) {
-    const texts = [...new Set(update.needs_you.map((text) => oneLine(text, NEED_MAX)).filter(Boolean))].slice(0, NEEDS_MAX);
-    next.needsYou = texts.map((text) => ({ text, since: mission.needsYou.find((need) => need.text === text)?.since ?? at }));
+    const lines = new Map(update.needs_you.map((need) => (typeof need === "string" ? { text: oneLine(need, NEED_MAX) } : tidy(need))).map((need) => [nameOf(need), need]));
+    lines.delete("");
+    next.needsYou = [...lines].slice(0, NEEDS_MAX).map(([name, need]) => ({ ...need, since: mission.needsYou.find((old) => nameOf(old) === name)?.since ?? at }));
+  }
+  if (update.done !== undefined) {
+    // A line told again is a correction: it keeps its place in time.
+    const lines = new Map(mission.done.map((line) => [nameOf(line), line]));
+    for (const line of update.done.map(tidy)) if (line.title) lines.set(nameOf(line), { ...line, at: lines.get(nameOf(line))?.at ?? at });
+    next.done = [...lines.values()].sort((one, other) => other.at - one.at).slice(0, DONE_MAX);
   }
   return next;
+}
+
+const nameOf = ({ title, text }: { title?: string; text: string }): string => (title ?? text).toLowerCase();
+
+function tidy({ title, text, url }: MissionLine): MissionLine {
+  const line = { title: oneLine(title, TITLE_MAX), text: oneLine(text, NEED_MAX) };
+  const link = cleanLink(url);
+  return link ? { ...line, url: link } : line;
+}
+
+/**
+ * A web link in the form the panel opens, or undefined. Leaves out a user and password, and
+ * encodes the characters a shell or a terminal could read as something else.
+ */
+export function cleanLink(link: string | undefined): string | undefined {
+  if (!link || !URL.canParse(link)) return undefined;
+  const { protocol, host, pathname, search, hash } = new URL(link);
+  if (protocol !== "https:" || !/^[\w.-]+(:\d+)?$/.test(host)) return undefined;
+  const encoded = `${pathname}${search}${hash}`.replace(/[^\w./~%#?&=+-]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`);
+  return `https://${host}${encoded}`;
+}
+
+/** What the agent said about its session, for the panel. Nothing until it says something. */
+export function listOf(mission: Mission, title: string | undefined, now: number): object | undefined {
+  const heading = mission.goal ?? title ?? mission.request;
+  if (!heading || !(mission.goal || mission.needsYou.length || mission.done.length)) return undefined;
+  const needs = mission.needsYou.map(({ since, title: name, text, url }) => ({ section: "needs", title: name ?? text, text: name ? text : "", ...(url ? { url } : {}), at: since }));
+  const done = mission.done.map((line) => ({ section: "done", ...line }));
+  return { version: LIST_VERSION, title: heading, updatedAt: now, items: [...needs, ...done] };
 }
 
 const isClosed = (status: TodoStatus): boolean => status === "completed" || status === "abandoned";
@@ -114,6 +171,20 @@ export function applyShell(mission: Mission, command: string, output: string, at
       return { url, label: `${path.split("/").at(-1)}${sign}${number}`, openedAt: at };
     });
   return prs.length ? { ...mission, prs: [...mission.prs, ...prs] } : mission;
+}
+
+const CHANGES_PR = /\b(?:gh\s+pr|glab\s+mr)\s+(?:create|new|merge|accept|close|reopen)\b/;
+
+const COMMITS = /\bgit\s+(?:-\S+\s+\S+\s+)*commit\b/;
+const TELL = "call the mission tool in your next step, before you answer: `done` with what it changes for the user, `needs_you` with what waits on them.";
+
+/**
+ * Told after a pull request changed, and after a commit when this request has not reached the
+ * panel yet: the panel only knows a number, or nothing, until the agent explains it.
+ */
+export function milestoneReminder(command: string, told: boolean): string | undefined {
+  if (CHANGES_PR.test(command)) return `[mission] A pull request changed: ${TELL}`;
+  return COMMITS.test(command) && !told ? `[mission] You committed. If that finishes something, ${TELL}` : undefined;
 }
 
 export interface ToolOutcome {
@@ -194,9 +265,18 @@ export function isAgentQuestion(kind: string, runningTools: Iterable<string>): b
   return tools.some((name) => name.startsWith("ask")) || (kind === "confirm" && tools.length > 0);
 }
 
-/** Reminds the agent of what it listed as waiting on the user, once they write again. */
-export function needsReminder(mission: Mission): string | undefined {
-  if (mission.needsYou.length === 0) return undefined;
-  const list = mission.needsYou.map((need) => `- ${need.text}`).join("\n");
-  return `The user's panel still says these wait on them:\n${list}\nIf their message settles any, call mission with the needs_you that remain ([] when none).`;
+/**
+ * Goes beside each request of the user. Small models ignore a tool that is only described
+ * in the system prompt, so this says it where they are looking.
+ */
+export function requestReminder(mission: Mission): string {
+  const start = mission.goal ? "" : "The user's panel is empty for this session. If this request changes something or takes several steps, call mission with its goal beside your first tool call. ";
+  const list = mission.needsYou.map((need) => `- ${need.title ?? need.text}`).join("\n");
+  const open = list ? `The user's panel still says these wait on them:\n${list}\nIf this message settles any, call mission with the needs_you that remain ([] when none). ` : "";
+  return `[mission] ${start}${open}Before your final answer, call mission with done for what you finished and needs_you for what they must decide or do. Skip it when you only answered a question.`;
 }
+
+/** Steps without a word to the panel before the agent is told. */
+export const QUIET_STEPS = 12;
+
+export const quietReminder = `[mission] The user's panel has said nothing new for ${QUIET_STEPS} steps. If something was finished or waits on them, call mission beside your next tool call.`;
