@@ -18,6 +18,7 @@
       "./extensions/title/index.ts",
       "./extensions/jobs/index.ts",
       "./extensions/todo/index.ts",
+      "./extensions/mission/index.ts",
       "./extensions/fallback/index.ts",
       "./extensions/web/index.ts",
       "./extensions/output-schema/index.ts"
