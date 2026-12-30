@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.3.0](https://github.com/crstian19/pi-crstian/compare/v0.2.2...v0.3.0) (2026-12-30)
+
+
+### Features
+
+* **mission:** let the agent say what is done and why something waits ([#18](https://github.com/crstian19/pi-crstian/issues/18)) ([f574ee6](https://github.com/crstian19/pi-crstian/commit/f574ee601985d84c4015ee6724cef6401e11b0e4))
+* **mission:** publish goal, needs, tasks and pull requests to a herdr panel ([#17](https://github.com/crstian19/pi-crstian/issues/17)) ([55f440b](https://github.com/crstian19/pi-crstian/commit/55f440b905b2717411b953be17a068e385db8a46))
+* **providers:** read model cost from the discovered list ([#1](https://github.com/crstian19/pi-crstian/issues/1)) ([0455c81](https://github.com/crstian19/pi-crstian/commit/0455c81711c5c2e07c2afb3ebff5de7e34ead051))
+
 ## [0.2.2](https://github.com/crstian19/pi-crstian/compare/v0.2.1...v0.2.2) (2026-12-21)
 
 
