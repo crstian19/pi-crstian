@@ -1,6 +1,6 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { applyPrompt, applyShell, applyTodo, applyUpdate, emptyMission, needsReminder, replay } from "../extensions/mission/mission.ts";
+import { applyPrompt, applyShell, applyTodo, applyUpdate, cleanLink, emptyMission, listOf, milestoneReminder, replay, requestReminder } from "../extensions/mission/mission.ts";
 import type { TodoStatus } from "../extensions/todo/todo.ts";
 
 const phases = (...tasks: Array<[string, TodoStatus]>) => [{ name: "Tasks", tasks: tasks.map(([content, status]) => ({ content, status })) }];
@@ -47,8 +47,9 @@ describe("needs you", () => {
   });
 
   it("reminds the agent only while something is listed", () => {
-    expect(needsReminder(emptyMission())).toBeUndefined();
-    expect(needsReminder(applyUpdate(emptyMission(), { needs_you: ["merge !2"] }, 1))).toContain("- merge !2");
+    expect(requestReminder(emptyMission())).toContain("panel is empty");
+    expect(requestReminder(applyUpdate(emptyMission(), { goal: "Ship" }, 1))).not.toMatch(/panel is empty|still says/);
+    expect(requestReminder(applyUpdate(emptyMission(), { needs_you: ["merge !2"] }, 1))).toContain("- merge !2");
   });
 });
 
@@ -137,5 +138,90 @@ describe("replay", () => {
     ]);
     expect(mission.goal).toBeUndefined();
     expect(mission.prs.map((pr) => pr.label)).toEqual(["app#3"]);
+  });
+});
+
+describe("what the agent says for the panel", () => {
+  const url = "https://github.com/acme/app/pull/3";
+
+  it("adds what is done, newest first, and corrects a line told again", () => {
+    let mission = applyUpdate(emptyMission(), { done: [{ title: "Login", text: "Works" }] }, 10);
+    mission = applyUpdate(mission, { done: [{ title: "app#3", text: "Open", url }] }, 20);
+    mission = applyUpdate(mission, { done: [{ title: "login", text: "Works on phones too" }] }, 30);
+    expect(mission.done).toEqual([
+      { title: "app#3", text: "Open", url, at: 20 },
+      { title: "login", text: "Works on phones too", at: 10 },
+    ]);
+    expect(applyUpdate(mission, { goal: "x" }, 40).done).toHaveLength(2);
+  });
+
+  it("keeps at most thirty and drops links that are not https and lines without a name", () => {
+    const done = Array.from({ length: 40 }, (_, i) => ({ title: `s${i}`, text: "x", url: "file:///etc/passwd" }));
+    const mission = applyUpdate(emptyMission(), { done: [...done, { title: " ", text: "x" }] }, 1);
+    expect(mission.done).toHaveLength(30);
+    expect(mission.done[0]).toEqual({ title: "s0", text: "x", at: 1 });
+  });
+
+  it("keeps since when a need changes only its explanation", () => {
+    const before = applyUpdate(emptyMission(), { needs_you: [{ title: "Merge app#3", text: "Ready", url }] }, 10);
+    const after = applyUpdate(before, { needs_you: [{ title: "Merge app#3", text: "Ready, I would merge it" }] }, 20);
+    expect(after.needsYou).toEqual([{ title: "Merge app#3", text: "Ready, I would merge it", since: 10 }]);
+    expect(requestReminder(after)).toContain("- Merge app#3");
+  });
+
+  it("gives the panel a list, also from needs of an older session", () => {
+    const mission = applyUpdate(emptyMission(), { goal: "Fix login", needs_you: ["merge !2"], done: [{ title: "app#3", text: "Fixed", url }] }, 10);
+    expect(listOf(mission, "Title", 50)).toEqual({
+      version: 1,
+      title: "Fix login",
+      updatedAt: 50,
+      items: [
+        { section: "needs", title: "merge !2", text: "", at: 10 },
+        { section: "done", title: "app#3", text: "Fixed", url, at: 10 },
+      ],
+    });
+  });
+
+  it("gives no list until the agent says something", () => {
+    expect(listOf(applyPrompt(emptyMission(), "hello"), "Title", 1)).toBeUndefined();
+  });
+
+  it.each([
+    ["gh pr create --fill", true],
+    ["cd a && glab mr merge 3", true],
+    ["git add -A && git commit -m x", true],
+    ["git -C /repo commit -m x", true],
+    ["gh pr view 3", false],
+    ["git log", false],
+    ["ls", false],
+  ])("reminds after %s: %s", (command, reminds) => expect(Boolean(milestoneReminder(command, false))).toBe(reminds));
+
+  it("asks after a commit only until the panel was told, and always after a pull request", () => {
+    expect(milestoneReminder("git commit -m x", true)).toBeUndefined();
+    expect(milestoneReminder("gh pr merge 3", true)).toContain("[mission]");
+  });
+});
+
+describe("cleanLink", () => {
+  const OPENS = /^https:\/\/[\w.-]+(:\d+)?\/[\w./~%#?&=+-]*$/;
+  it.each([
+    ["https://shop.example.com", "https://shop.example.com/"],
+    ["https://a.b/c:d@e,f?q=1#x", "https://a.b/c%3Ad%40e%2Cf?q=1#x"],
+    ["https://me:secret@a.b/c", "https://a.b/c"],
+    ["http://a.b/c", undefined],
+    ["https://a.b:99999/x", undefined],
+    ["javascript:alert(1)", undefined],
+  ])("reads %s", (link, want) => expect(cleanLink(link)).toBe(want));
+
+  it("gives only links the panel opens, and the same one twice", () => {
+    const link = fc.oneof(fc.string(), fc.webUrl({ validSchemes: ["https"], withFragments: true, withQueryParameters: true }), fc.string().map((rest) => `https://a.b/${rest}`), fc.string({ unit: "grapheme" }).map((rest) => `https://${rest}`));
+    fc.assert(
+      fc.property(link, (text) => {
+        const clean = cleanLink(text);
+        if (clean === undefined) return;
+        expect(clean).toMatch(OPENS);
+        expect(cleanLink(clean)).toBe(clean);
+      }),
+    );
   });
 });

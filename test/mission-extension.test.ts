@@ -90,12 +90,49 @@ describe("mission extension", () => {
     expect(s.state()).toMatchObject({ status: "ended", needsYou: [{ text: "merge" }] });
   });
 
+  it("publishes the list, and asks for words when a pull request changed", async () => {
+    const s = start();
+    await s.emit("session_start");
+    const done = [{ title: "app#3", text: "Fixes the login" }];
+    expect(await s.emit("tool_result", { toolName: "mission", input: {}, content: [], details: { update: { goal: "Ship", done } }, isError: false })).toBeUndefined();
+    expect(s.state().list).toMatchObject({ version: 1, title: "Ship", items: [{ section: "done", ...done[0] }] });
+    const printed = { type: "text", text: "https://github.com/acme/app/pull/3" };
+    const bash = { toolName: "bash", input: { command: "gh pr create" }, content: [printed], isError: false };
+    expect(await s.emit("tool_result", bash)).toMatchObject({ content: [printed, { type: "text", text: expect.stringContaining("[mission]") }] });
+    expect(await s.emit("tool_result", { ...bash, isError: true })).toBeUndefined();
+    const commit = { ...bash, input: { command: "git commit -m x" } };
+    expect(await s.emit("tool_result", commit)).toBeUndefined();
+    await s.emit("before_agent_start", { messageType: "user", prompt: "next" });
+    expect(await s.emit("tool_result", commit)).toMatchObject({ content: [printed, { text: expect.stringContaining("You committed") }] });
+  });
+
   it("reminds the agent of open needs on the next request", async () => {
     const s = start();
     await s.emit("session_start");
-    expect(await s.emit("before_agent_start", { messageType: "user", prompt: "hi" })).toBeUndefined();
+    expect(await s.emit("before_agent_start", { messageType: "user", prompt: "hi" })).toMatchObject({ message: { display: false, content: expect.not.stringContaining("still says") } });
+    expect(await s.emit("before_agent_start", { messageType: "system", prompt: "hi" })).toBeUndefined();
     await s.emit("tool_result", { toolName: "mission", input: {}, content: [], details: { update: { needs_you: ["merge"] } }, isError: false });
-    expect(await s.emit("before_agent_start", { messageType: "user", prompt: "done" })).toMatchObject({ message: { display: false } });
+    expect(await s.emit("before_agent_start", { messageType: "user", prompt: "done" })).toMatchObject({ message: { display: false, content: expect.stringContaining("- merge") } });
+  });
+
+  it("speaks up after many steps without a word to the panel", async () => {
+    const s = start();
+    await s.emit("session_start");
+    const step = (toolName = "read") => s.emit("tool_result", { toolName, input: {}, content: [], details: {}, isError: false });
+    const told: number[] = [];
+    for (let i = 1; i <= 26; i++) if (await step()) told.push(i);
+    expect(told).toEqual([12, 24]);
+    await step("mission");
+    for (let i = 1; i < 12; i++) expect(await step()).toBeUndefined();
+    expect(await step()).toMatchObject({ content: [{ text: expect.stringContaining("[mission]") }] });
+  });
+
+  it("keeps its words out of what a script reads, and the data of a tool beside them", async () => {
+    const s = start();
+    await s.emit("session_start");
+    const commit = { toolName: "bash", input: { command: "git commit -m x" }, content: [], structuredContent: { exit_code: 0 }, isError: false };
+    for (let i = 1; i <= 13; i++) expect(await s.emit("tool_result", { ...commit, parentToolCallId: "c1" })).toBeUndefined();
+    expect(await s.emit("tool_result", commit)).toMatchObject({ content: [{ text: expect.stringContaining("[mission]") }], structuredContent: { exit_code: 0 } });
   });
 
   it.each(["print", "json", "rpc"])("leaves the terminal's state alone in %s mode", async (mode) => {
